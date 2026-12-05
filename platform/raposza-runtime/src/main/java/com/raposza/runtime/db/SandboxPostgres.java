@@ -103,7 +103,21 @@ public final class SandboxPostgres implements AutoCloseable {
     /** Where the binaries go when the temporary directory will not take them. */
     public static final String STR_DIR_BESIDE_JAR = "raposza-tmp";
 
-    public static final Duration TIMEOUT_START_DEFAULT = Duration.ofMinutes(2);
+    /**
+     * HIS INSTRUCTION, 2026-11-17 - THREE MINUTES. It was two, and a Windows
+     * 11 report of that day missed it by two seconds: `initdb` alone took
+     * 1 min 51.751 s on that machine and the server announced itself ready at
+     * 09:59:29.073 against a deadline of 09:59:27, so the Sandbox never
+     * started on it at all.
+     *
+     * THE BUDGET COVERS `initdb` AND THE START, not the start alone, and the
+     * Sandbox wipes its cluster at every start - `RunDirectory.wipeData` - so
+     * `initdb` is paid on every run and a machine that is slow once is slow
+     * every time. What makes it slow is the filesystem under the data
+     * directory and under the unpack directory: a redirected profile, a
+     * per-session `%TEMP%`, and a scanner reading every file `initdb` writes.
+     */
+    public static final Duration TIMEOUT_START_DEFAULT = Duration.ofMinutes(3);
 
     /** The role the embedded server creates. Trust auth, so any password works. */
     private static final String STR_USER = "postgres";

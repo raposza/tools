@@ -82,6 +82,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
@@ -486,9 +487,38 @@ public final class SandboxWindow extends JFrame {
     /**
      * THE ORDER HIS WORKBENCH TABS TAKE - `todo.md` A-37, app-provider,
      * app-user, then sv - and the LocalNetND DARs tabs follow it, so the two
-     * windows list the three participants the same way.
+     * windows list the participants the same way. A topology that is not the
+     * stock three keeps the RULE rather than the names: every participant in
+     * list order, the SV last.
+     *
+     * @param lstRole the participants this window runs
+     * @return them, the SV last
      */
-    private static final List<String> LST_ROLE_TAB = List.of("app-provider", "app-user", "sv");
+    static List<String> lstRoleTabOf(List<String> lstRole) {
+        List<String> lstOut = new ArrayList<>();
+        for (String strRole : lstRole) {
+            if (strRole == null || strRole.isBlank()
+                    || LocalNetPorts.STR_ROLE_SV.equals(strRole))
+                continue;
+            lstOut.add(strRole);
+        }
+        if (lstRole.contains(LocalNetPorts.STR_ROLE_SV))
+            lstOut.add(LocalNetPorts.STR_ROLE_SV);
+        return lstOut;
+    }
+
+
+    /**
+     * PHARMA IS THE STOCK THREE'S - D-939, his answer 4 of 2026-11-17.
+     * `fixture_pharma.md` is a two-organization story on app-provider and
+     * app-user, so a network that does not carry both has nowhere to put it.
+     *
+     * @param lstRole the participants this window runs
+     * @return whether the Pharma fixture is offered at all
+     */
+    static boolean flagPharmaOffered(List<String> lstRole) {
+        return LocalNetPorts.LST_ROLE.equals(lstRole);
+    }
 
     /**
      * ONE DARs TAB PER PARTICIPANT ON LOCALNETND - his decision, 2026-09-23,
@@ -600,6 +630,11 @@ public final class SandboxWindow extends JFrame {
     private static final String STR_AVIATION_DONE = "Aviation data created, system running";
 
     private static final String STR_PHARMA_DONE = "Pharma data created, system running";
+
+    /** WHY PHARMA IS NOT OFFERED HERE - D-939. */
+    private static final String STR_PHARMA_STOCK_ONLY =
+            "Pharma is a story on app-provider and app-user, so it runs on the"
+            + " standard three participants only.";
 
     private static final String STR_PHARMA_FAILED =
             "Pharma data was not created; LocalNetND is running";
@@ -728,15 +763,16 @@ public final class SandboxWindow extends JFrame {
 
     private final transient LogTail tailLocalCanton = new LogTail(
             () -> fileLocalNetLog(STR_FILE_CANTON_LOG),
-            strLine -> logParticipant.append(strLine));
+            strLine -> tailLine("tail.localnet.canton", logParticipant, strLine));
 
     private final transient LogTail tailLocalSplice = new LogTail(
-            () -> fileLocalNetLog("splice.log"), strLine -> logSplice.append(strLine));
+            () -> fileLocalNetLog("splice.log"),
+            strLine -> tailLine("tail.localnet.splice", logSplice, strLine));
 
     /** The raw line on Debug, and worded on the Web tab's Log. */
     private final transient LogTail tailLocalWeb = new LogTail(
             () -> fileLocalNetLog("web.log"), strLine -> {
-                logWeb.append(strLine);
+                tailLine("tail.localnet.web", logWeb, strLine);
                 paneWeb.access(WebAccess.strLocalNet(strLine));
             });
 
@@ -826,6 +862,13 @@ public final class SandboxWindow extends JFrame {
     /** Which stack this window drives; `DiscoveryDoc.STR_TOPOLOGY_*`. */
     private final transient String strTopology;
 
+    /**
+     * THE LOCALNETND PARTICIPANTS IN PORT ORDER - his instruction of
+     * 2026-11-17, answered through {@link TopologyDialog}'s Advanced panel.
+     * Empty in the single topology, where there is no list to carry.
+     */
+    private final transient List<String> lstRole;
+
 
     /**
      * @param options what the command line asked for, used to pre-fill the form
@@ -836,14 +879,28 @@ public final class SandboxWindow extends JFrame {
 
 
     /**
-     * ONE WINDOW, EITHER TOPOLOGY - D-790, his decision of 2026-09-21.
+     * THE STOCK THREE PARTICIPANTS - see the three-argument form.
      *
      * @param options what the command line asked for, used to pre-fill the form
      * @param strTopologyNew which stack this window drives
      */
     public SandboxWindow(SandboxOptions options, String strTopologyNew) {
+        this(options, strTopologyNew, TopologyDialog.LST_ROLE_DEFAULT);
+    }
+
+
+    /**
+     * ONE WINDOW, EITHER TOPOLOGY - D-790, his decision of 2026-09-21.
+     *
+     * @param options what the command line asked for, used to pre-fill the form
+     * @param strTopologyNew which stack this window drives
+     * @param lstRoleNew the LocalNetND participants in port order
+     */
+    public SandboxWindow(SandboxOptions options, String strTopologyNew,
+            List<String> lstRoleNew) {
         super(strTitleFor(strTopologyNew));
         this.strTopology = strTopologyNew;
+        this.lstRole = List.copyOf(lstRoleNew);
         this.form = new SandboxForm(options);
 
         AppIcon.apply(this);
@@ -923,7 +980,7 @@ public final class SandboxWindow extends JFrame {
             tabs.addTab(STR_TAB_JSON_API, paneJsonApi);
         JTabbedPane tabsDars = new JTabbedPane();
         if (isLocalNet()) {
-            for (String strRole : LST_ROLE_TAB) {
+            for (String strRole : lstRoleTabOf(lstRoleHere())) {
                 DarsLivePane paneRole = new DarsLivePane();
                 mapDarsLocal.put(strRole, paneRole);
                 tabsDars.addTab(strRole, paneRole);
@@ -975,6 +1032,13 @@ public final class SandboxWindow extends JFrame {
         logLedger.useClock(true);
         logMain.useDebugLog("Main");
         logLedger.useDebugLog("Ledger");
+        // THE MACHINE, BEFORE ANYTHING THIS WINDOW DOES - his instruction,
+        // 2026-11-17. Main is what a user copies and sends, and the machine
+        // the failure happened on was not in it: the report of 2026-11-17 said
+        // Windows 11 and Java 23 in the covering mail and nowhere in the log.
+        // The debug log's header carries these facts at length; these two
+        // lines are the ones that arrive without being asked for.
+        greetMachine();
         // EVERY REQUEST TO A RAWAR, on the Web tab - his instruction,
         // 2026-10-04. Set once; the server keeps it across its rebinds.
         rawar.useAccess(access -> paneWeb.access(WebAccess.strRawar(access)));
@@ -1619,7 +1683,7 @@ public final class SandboxWindow extends JFrame {
 
         List<DiscoveryNode> lstNode = new ArrayList<>();
         if (flagUp && instStock != null) {
-            for (String strRole : LocalNetPorts.LST_ROLE) {
+            for (String strRole : lstRoleHere()) {
                 lstNode.add(new DiscoveryNode(strRole, strRole, form.auth(),
                         JwtMintProcess.strUrlJwks(),
                         paneJwt.strUrlTokenFor(JwtPane.STR_USER_ADMIN),
@@ -2158,7 +2222,7 @@ public final class SandboxWindow extends JFrame {
      */
     private static Map<String, String> mapJsonLocal(LocalNetRunner runnerHere) {
         Map<String, String> mapOut = new LinkedHashMap<>();
-        for (String strRole : LST_ROLE_TAB) {
+        for (String strRole : lstRoleTabOf(runnerHere.ports().lstRoleLive())) {
             mapOut.put(strRole, "http://" + LocalNetRunner.STR_HOST + ":"
                     + runnerHere.ports().nPortJson(strRole));
         }
@@ -2249,7 +2313,19 @@ public final class SandboxWindow extends JFrame {
      * @return the window, on screen
      */
     public static SandboxWindow open(SandboxOptions options, String strTopology) {
-        SandboxWindow window = new SandboxWindow(options, strTopology);
+        return open(options, strTopology, TopologyDialog.LST_ROLE_DEFAULT);
+    }
+
+
+    /**
+     * @param options what the command line asked for
+     * @param strTopology which stack the window drives
+     * @param lstRole the LocalNetND participants in port order
+     * @return the window, on screen
+     */
+    public static SandboxWindow open(SandboxOptions options, String strTopology,
+            List<String> lstRole) {
+        SandboxWindow window = new SandboxWindow(options, strTopology, lstRole);
         window.setLocationRelativeTo(null);
         window.setVisible(true);
         // REVALIDATED ONCE IT IS ON SCREEN. Several of the panels size
@@ -2288,6 +2364,8 @@ public final class SandboxWindow extends JFrame {
      */
     private void teeLine(String strLine) {
         logMain.tick();
+        if (!flagShown("tee", strLine))
+            return;
         // ROUTED, NOT COPIED. This used to append every tee'd line to the
         // Participant tab and then ALSO copy the PostgreSQL ones to the
         // PostGres tab, so Zonky's initdb narration and the server's own log
@@ -2349,6 +2427,26 @@ public final class SandboxWindow extends JFrame {
     private void separateRun() {
         if (!logMain.isEmpty())
             logMain.append("");
+    }
+
+
+    /**
+     * The first two lines of Main: what this is running on, in his form of
+     * 2026-11-17 - the machine, then the JVM, and nothing else on either line.
+     * The cpu count and the heap stood here until he read them and said what
+     * he wanted instead; the debug log's header still carries both.
+     */
+    private void greetMachine() {
+        logMain.append(System.getProperty("os.name") + " " + System.getProperty("os.version")
+                + " (" + System.getProperty("os.arch") + ")");
+        // THE VM NAME EARNS ITS PLACE: it is what says an OpenJDK build, and
+        // Canton 3.6.4 and later throws at the first transaction under a
+        // commercial Oracle JDK - measured 2026-11-15a, `todo.md` A-94. The
+        // vendor does not say it: this workstation's own OpenJDK 25 reads
+        // `Oracle Corporation`.
+        logMain.append("Java " + System.getProperty("java.version") + ", "
+                + System.getProperty("java.vendor") + " - "
+                + System.getProperty("java.vm.name"));
     }
 
 
@@ -2846,6 +2944,10 @@ public final class SandboxWindow extends JFrame {
      * the start puts the story on it.
      */
     private void pharmaRequested() {
+        if (!flagPharmaOffered(lstRoleHere())) {
+            Modals.warn(this, STR_PHARMA_STOCK_ONLY);
+            return;
+        }
         tabs.setSelectedIndex(0);
         pharma.buildNow(instCantonStock(), this::pharmaBegun, this::pharmaReady,
                 this::pharmaFailed);
@@ -2853,6 +2955,11 @@ public final class SandboxWindow extends JFrame {
 
 
     private void offerPharma() {
+        // NOT ON A TOPOLOGY THAT IS NOT THE STOCK THREE - D-939. Asked at
+        // open, answered by saying nothing at all rather than by a dialog
+        // nobody can act on.
+        if (!flagPharmaOffered(lstRoleHere()))
+            return;
         pharma.offer(this, instCantonStock(), this::pharmaBegun, this::pharmaReady,
                 this::pharmaFailed);
     }
@@ -3285,7 +3392,7 @@ public final class SandboxWindow extends JFrame {
      * @param strLine one raw line of `canton.log`
      */
     private void onCantonLine(String strLine) {
-        logParticipant.append(strLine);
+        tailLine("tail.canton", logParticipant, strLine);
         phase(StackComponent.STR_PARTICIPANT, strLine);
     }
 
@@ -3388,7 +3495,8 @@ public final class SandboxWindow extends JFrame {
         // is already looking. The main log now carries PQS only when it FAILS,
         // because that is the one thing a person not looking at the tab has to
         // know.
-        pqsSay("connecting to " + LocalNetPqs.STR_ROLE + " at " + LocalNetRunner.STR_HOST
+        pqsSay("connecting to " + LocalNetPqs.strRoleOf(portsHere) + " at "
+                + LocalNetRunner.STR_HOST
                 + ":" + LocalNetPqs.nPortLedger(portsHere));
         pqsSay("writing to database " + LocalNetSpec.STR_DB_PQS + " on "
                 + LocalNetRunner.STR_HOST + ":" + portsHere.nPortPostgres());
@@ -3518,10 +3626,16 @@ public final class SandboxWindow extends JFrame {
 
 
     private void route(String strComponent, String strLine) {
-        LogPane pane = mapLog.get(strComponent);
-        if (pane == null)
-            pane = logMain;
-        pane.append(strLine);
+        // THE TRACE OF A SURVIVABLE EXCEPTION DOES NOT REACH THE PANE - his
+        // instruction of 2026-11-17. `phase` still sees every line: what is
+        // dropped is never a phase marker, and reading the stream whole is
+        // what makes that true rather than lucky.
+        if (flagShown(strComponent, strLine)) {
+            LogPane pane = mapLog.get(strComponent);
+            if (pane == null)
+                pane = logMain;
+            pane.append(strLine);
+        }
         phase(strComponent, strLine);
     }
 
@@ -3534,6 +3648,46 @@ public final class SandboxWindow extends JFrame {
      * authenticates its own user query as. IT CANNOT SERVE SCRIBE on the 3.x
      * column: see {@link #strUserPqs}.
      */
+    /**
+     * ONE PER STREAM, because the state each carries is the level of the
+     * entry in progress in ITS stream - {@link LogTrace}. The component sink
+     * keys by component name and each tail by a name of its own, so two
+     * writers of one pane never share an entry level.
+     */
+    private final transient Map<String, LogTrace> mapTrace = new ConcurrentHashMap<>();
+
+    /**
+     * THE FOUR TAILS GO THROUGH THE FILTER TOO - 2026-11-17. The first cut of
+     * this wired {@link LogTrace} into {@link #route} alone, which only the
+     * PQS lines and the runner's four component lines take; the LocalNet tabs
+     * are fed by {@link LogTail}, whose sink wrote to the pane directly. The
+     * Splice tab kept printing every frame of a retry's trace.
+     *
+     * ONE {@link LogTrace} PER STREAM, not per pane: `logParticipant` is
+     * written by two tails and by the component sink, and a shared instance
+     * would read another stream's level.
+     *
+     * @param strStream what to keep the entry level under
+     * @param pane where the line goes when it is shown
+     * @param strLine the raw line
+     */
+    private void tailLine(String strStream, LogPane pane, String strLine) {
+        if (flagShown(strStream, strLine))
+            pane.append(strLine);
+    }
+
+
+    /**
+     * @param strStream what to keep the entry level under
+     * @param strLine the raw line
+     * @return whether a pane is to show it
+     */
+    private boolean flagShown(String strStream, String strLine) {
+        return mapTrace.computeIfAbsent(strStream, strKey -> new LogTrace())
+                .flagShow(strLine);
+    }
+
+
     private static final String STR_USER_PQS = "participant_admin";
 
     /**
@@ -3721,7 +3875,7 @@ public final class SandboxWindow extends JFrame {
         // THE SETTINGS TAB'S NUMBERS - `todo.md` A-42. Until 2026-09-23 this
         // was `LocalNetPorts.ofDefaults()`, so a first port, a PostgreSQL port
         // or a web UI port moved on the Settings tab reached nothing.
-        LocalNetPorts portsHere = RaposzaSettings.current().portsLocalNet();
+        LocalNetPorts portsHere = portsLocalNet();
         try {
             // FRESH EVERY TIME - operator instruction, 2026-09-22. The fourth
             // argument was `false`, so `pgdata` survived and the network
@@ -3820,6 +3974,10 @@ public final class SandboxWindow extends JFrame {
         separateRun();
         milestone("Starting LocalNetND " + strVersion
                 + (strSnapshotRunning == null ? "" : " with snapshot " + strSnapshotRunning));
+        // THE PARTICIPANTS, NAMED - his instruction of 2026-11-17. The list
+        // is chosen before any window exists and nothing else in the log says
+        // which one this run took.
+        milestone("Participants: " + String.join(", ", lstRoleHere()));
         // HIS WORDING, 2026-09-23 - the one start that runs twice as long says
         // so before the reader starts wondering why.
         if (flagFoundingPass)
@@ -4523,6 +4681,11 @@ public final class SandboxWindow extends JFrame {
      * @param strTopology which stack the window drives
      * @return the title bar
      */
+    public List<String> lstRole() {
+        return lstRole;
+    }
+
+
     private static String strTitleFor(String strTopology) {
         return DiscoveryDoc.STR_TOPOLOGY_LOCALNET.equals(strTopology)
                 ? STR_TITLE_LOCALNET : STR_TITLE;
@@ -5436,7 +5599,7 @@ public final class SandboxWindow extends JFrame {
         Map<String, PostgresCoordinates> mapOut = new LinkedHashMap<>();
         if (isLocalNet()) {
             int nPortPg = portsLocalNet().nPortPostgres();
-            for (String strRole : LocalNetPorts.LST_ROLE) {
+            for (String strRole : lstRoleHere()) {
                 String strDb = LocalNetSpec.strDbParticipant(strRole);
                 if (strDb != null) {
                     mapOut.put(strRole, new PostgresCoordinates(LocalNetRunner.STR_HOST, nPortPg,
@@ -5458,7 +5621,24 @@ public final class SandboxWindow extends JFrame {
         LocalNetRunner runnerHere = runner;
         if (runnerHere != null && runnerHere.state() != StackService_i.State.STOPPED)
             return runnerHere.ports();
-        return RaposzaSettings.current().portsLocalNet();
+        // THE ADVANCED PANEL'S LIST, NOT THE STOCK THREE - his instruction of
+        // 2026-11-17, `todo.md` A-95. `RaposzaSettings` carries the three
+        // first ports and knows nothing of a topology, so the list is applied
+        // here and every reader of this method follows it.
+        return RaposzaSettings.current().portsLocalNet(lstRoleHere());
+    }
+
+
+    /**
+     * THE PARTICIPANTS THIS WINDOW RUNS: the list the topology question
+     * produced, or the stock three for a Sandbox Simple window, which carries
+     * none - `TopologyDialog.Choice` hands an empty list for every topology
+     * but LocalNetND, and an empty list cannot be numbered.
+     *
+     * @return the participants, in index order
+     */
+    private List<String> lstRoleHere() {
+        return lstRole.isEmpty() ? LocalNetPorts.LST_ROLE : lstRole;
     }
 
 
@@ -5479,7 +5659,7 @@ public final class SandboxWindow extends JFrame {
         // the day either setting moves.
         LocalNetPorts portsHere = portsLocalNet();
         return Founding.strKeyOfLocalNet(strVersion, instStock.version(),
-                instStock.edition(), portsHere.nPortFirst(), portsHere.nPortPostgres());
+                instStock.edition(), portsHere);
     }
 
 

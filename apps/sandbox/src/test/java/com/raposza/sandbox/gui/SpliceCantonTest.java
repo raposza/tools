@@ -36,7 +36,36 @@ class SpliceCantonTest {
 
 
     private static SpliceInstallations.Versions named(String strCanton) {
-        return new SpliceInstallations.Versions(strCanton, "3.5.2", "3.5.2");
+        return new SpliceInstallations.Versions(strCanton, "3.5.2", "3.5.2", null);
+    }
+
+
+    private static SpliceInstallations.Versions jarLine(String strLine) {
+        return new SpliceInstallations.Versions(null, null, null, strLine);
+    }
+
+
+    @Test
+    void aBundleWithNoVersionPageTakesTheLineFromItsOwnJar() {
+        SpliceCanton.Choice choice = SpliceCanton.choose("0.10.2", jarLine("3.7"),
+                List.of(inst("3.6.3", true), inst("3.7.1", true)));
+
+        assertEquals("3.7.1", choice.inst().version().toString());
+        assertNull(choice.strRefusal());
+        assertTrue(choice.strNote().contains("the line is its jar's"),
+                choice.strNote());
+    }
+
+
+    @Test
+    void aJarLineIsRefusedWhenNoCantonOfItIsInstalled() {
+        SpliceCanton.Choice choice = SpliceCanton.choose("0.10.2", jarLine("3.7"),
+                List.of(inst("3.6.3", true)));
+
+        assertNull(choice.inst());
+        assertEquals("3.7", choice.strLineNeeded());
+        assertTrue(choice.strRefusal().contains("its own jar was built against that line"),
+                choice.strRefusal());
     }
 
 

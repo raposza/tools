@@ -3,13 +3,21 @@
 package com.raposza.runtime.localnet;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import com.raposza.runtime.settings.RaposzaSettings;
 
@@ -88,6 +96,16 @@ public final class SpliceInstallations {
 
     static final String STR_LABEL_SDK_CODEGEN = "Daml SDK version used for Java and TS codegens";
 
+    /** The Canton build-info class inside a bundle's own jar. */
+    static final String STR_ENTRY_BUILDINFO =
+            "com/digitalasset/canton/buildinfo/BuildInfo$.class";
+
+    /** Below this major, a version in that class is Scala's or a library's. */
+    private static final int N_CANTON_MAJOR_MIN = 3;
+
+    private static final Pattern PAT_VERSION =
+            Pattern.compile("\\d+\\.\\d+\\.\\d+[-.A-Za-z0-9]*");
+
 
     /**
      * What a bundle states it was built with.
@@ -97,8 +115,12 @@ public final class SpliceInstallations {
      * @param strSdkDar the Daml SDK that compiled its `.dars`
      * @param strSdkCodegen the Daml SDK of its Java and TS codegens, or null
      *        when the page does not say
+     * @param strCantonLineJar the Canton LINE its own jar was built against,
+     *        `3.7`, when the bundle carries no page at all; null whenever the
+     *        page answered, because the page is the better source
      */
-    public record Versions(String strCanton, String strSdkDar, String strSdkCodegen) {
+    public record Versions(String strCanton, String strSdkDar, String strSdkCodegen,
+            String strCantonLineJar) {
     }
 
 
@@ -178,10 +200,12 @@ public final class SpliceInstallations {
      */
     public static Versions versionsOf(String strVersion) {
         try {
-            return versionsOfHtml(Files.readString(dirBundle(strVersion).resolve(STR_FILE_VERSIONS)));
+            Versions versions = versionsOfHtml(Files.readString(
+                    dirBundle(strVersion).resolve(STR_FILE_VERSIONS)));
+            return versions != null ? versions : versionsOfJar(strVersion);
         }
         catch (IOException | UncheckedIOException ex) {
-            return null;
+            return versionsOfJar(strVersion);
         }
     }
 
@@ -193,7 +217,7 @@ public final class SpliceInstallations {
      */
     public static String strShown(String strVersion) {
         Versions versions = versionsOf(strVersion);
-        if (versions == null)
+        if (versions == null || versions.strSdkDar() == null)
             return strVersion;
         return strVersion + "  -  Daml SDK " + versions.strSdkDar();
     }
@@ -209,7 +233,68 @@ public final class SpliceInstallations {
         String strSdkDar = strAfter(strText, STR_LABEL_SDK_DAR);
         if (strCanton == null || strSdkDar == null)
             return null;
-        return new Versions(strCanton, strSdkDar, strAfter(strText, STR_LABEL_SDK_CODEGEN));
+        return new Versions(strCanton, strSdkDar,
+                strAfter(strText, STR_LABEL_SDK_CODEGEN), null);
+    }
+
+
+    /**
+     * What a bundle's OWN JAR says, for a bundle that carries no version
+     * page.
+     *
+     * MEASURED 2026-11-15 ON 28 BUNDLES: Splice 0.10.2 ships no
+     * `version_information.html` at all, and on the 27 that still have one
+     * the LINE in `BuildInfo` agrees with the page every time - 3.4 against
+     * 3.4, 3.5 against 3.5, 3.6 against 3.6. The PATCH does not and is never
+     * taken: 0.9.4 is released on 3.6.4 and built against a 3.6.0 snapshot.
+     *
+     * @param strVersion a staged version
+     * @return a Versions carrying the line alone, or null when the jar does
+     *         not answer
+     */
+    static Versions versionsOfJar(String strVersion) {
+        Path fileJar = dirBundle(strVersion).resolve(SpliceLaunch.STR_JAR);
+        try (ZipFile zip = new ZipFile(fileJar.toFile())) {
+            ZipEntry entry = zip.getEntry(STR_ENTRY_BUILDINFO);
+            if (entry == null)
+                return null;
+            try (InputStream stream = zip.getInputStream(entry)) {
+                String strLine = strCantonLineOf(new String(stream.readAllBytes(),
+                        StandardCharsets.ISO_8859_1));
+                return strLine == null ? null : new Versions(null, null, null, strLine);
+            }
+        }
+        catch (IOException | RuntimeException ex) {
+            return null;
+        }
+    }
+
+
+    /**
+     * ONE CANDIDATE OR NONE. The class carries the Scala version and its own
+     * library versions beside the Canton one, so anything below
+     * {@link #N_CANTON_MAJOR_MIN} is dropped and what is left has to be a
+     * single distinct version. Two of them would be a guess, and a guess
+     * here starts a stack on the wrong Canton line.
+     *
+     * @param strText the build-info class, read as bytes
+     * @return the major.minor line, `3.7`, or null
+     */
+    static String strCantonLineOf(String strText) {
+        if (strText == null)
+            return null;
+        Set<String> setHit = new LinkedHashSet<>();
+        Matcher matcher = PAT_VERSION.matcher(strText);
+        while (matcher.find()) {
+            String strHit = matcher.group();
+            int idxDot = strHit.indexOf('.');
+            if (Integer.parseInt(strHit.substring(0, idxDot)) >= N_CANTON_MAJOR_MIN)
+                setHit.add(strHit);
+        }
+        if (setHit.size() != 1)
+            return null;
+        String strOnly = setHit.iterator().next();
+        return strOnly.substring(0, strOnly.indexOf('.', strOnly.indexOf('.') + 1));
     }
 
 

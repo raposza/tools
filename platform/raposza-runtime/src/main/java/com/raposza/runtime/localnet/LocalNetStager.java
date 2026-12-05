@@ -38,17 +38,26 @@ import java.util.stream.Stream;
  */
 public final class LocalNetStager {
 
+    /** What a written file says it is, on its first line. */
+    private static final String STR_MARK_GENERATED =
+            "# WRITTEN BY LocalNetStager - a participant the bundle does not ship\n";
+
     private static final Pattern PAT_ENV_LINE =
             Pattern.compile("^\\s*([A-Za-z_][A-Za-z_0-9]*)=(.*)$");
 
     private static final Pattern PAT_SUBST =
             Pattern.compile("\\$\\{([A-Za-z_][A-Za-z_0-9]*)(:?[-?])?([^}]*)\\}");
 
-    private static final String[] ARR_ROLE = { "app-provider", "app-user", "sv" };
+    /** The three the bundle ships a conf directory for, in copy order. */
+    private static final List<String> LST_ROLE_BUNDLE =
+            List.of("app-provider", "app-user", "sv");
 
     private final Path dirBundle;
     private final Path dirRun;
     private final LocalNetAuth auth;
+
+    /** Every participant this stack runs, blanks included. */
+    private final List<String> lstRole;
 
     public LocalNetStager(Path dirBundle, Path dirRun) {
         this(dirBundle, dirRun, LocalNetAuth.ofUnsafe());
@@ -62,9 +71,178 @@ public final class LocalNetStager {
      *        rewrites each role's app-auth.conf
      */
     public LocalNetStager(Path dirBundle, Path dirRun, LocalNetAuth authNew) {
+        this(dirBundle, dirRun, authNew, LocalNetPorts.LST_ROLE);
+    }
+
+
+    /**
+     * @param dirBundle the extracted splice-node bundle
+     * @param dirRun where the staged conf goes
+     * @param authNew what the participants are to verify; an asymmetric one
+     *        rewrites each role's app-auth.conf
+     * @param lstRoleNew the participants this stack runs - the bundle's three
+     *        are staged from its own files and every other one is WRITTEN,
+     *        his instruction of 2026-11-17, `todo.md` A-95
+     */
+    public LocalNetStager(Path dirBundle, Path dirRun, LocalNetAuth authNew,
+            List<String> lstRoleNew) {
         this.dirBundle = dirBundle.toAbsolutePath().normalize();
         this.dirRun = dirRun.toAbsolutePath().normalize();
         this.auth = authNew;
+        // A BLANK INDEX MAY BE WRITTEN AS A NULL, which `ofRoles` tolerates
+        // and `List.copyOf` refuses.
+        this.lstRole = new ArrayList<>(lstRoleNew);
+    }
+
+
+    /**
+     * A PARTICIPANT THE BUNDLE DOES NOT SHIP, written in the shape of the
+     * bundle's own app-user files, read at Splice 0.10.2 - his instruction of
+     * 2026-11-17, `todo.md` A-95.
+     *
+     * NO PORT IS WRITTEN HERE. Every port a participant binds comes from the
+     * numbering, as a -C override on this node's own path -
+     * `LocalNetPorts.mapOverride` - so this file inherits the template's
+     * 5001, 5002, 7575, 7000 and 5061 and has each of them replaced. A
+     * missing override therefore fails as a bind clash on a template port
+     * rather than as a silent collision with another participant, which is
+     * the louder of the two failures.
+     *
+     * @param strNamespace canton or splice
+     * @param strRole the participant
+     * @param dirApp that namespace's staging root
+     * @throws IOException when the staging root refuses the write
+     */
+    private void writeGenerated(String strNamespace, String strRole, Path dirApp)
+            throws IOException {
+        Path dirOn = dirApp.resolve(strRole).resolve("on");
+        Files.createDirectories(dirOn);
+        String strEnv = LocalNetAuth.strEnvRole(strRole);
+        if (LocalNetRunner.STR_NS_CANTON.equals(strNamespace)) {
+            writeOver(dirOn.resolve("app.conf"),
+                    STR_MARK_GENERATED
+                    + "canton.participants." + strRole + " = ${_participant} {\n"
+                    + "  storage.config.properties.databaseName = "
+                    + LocalNetSpec.strDbParticipant(strRole) + "\n"
+                    + "}\n");
+            writeOver(dirOn.resolve("app-auth.conf"), auth.strConfCanton(strRole));
+            return;
+        }
+        writeOver(dirOn.resolve("app.conf"),
+                STR_MARK_GENERATED
+                + "canton.validator-apps." + strRole + "-validator_backend = "
+                + "${_validator_backend} {\n"
+                + "  onboarding.secret = ${?" + strEnv + "_VALIDATOR_ONBOARDING_SECRET}\n"
+                + "  storage.config.properties.databaseName = "
+                + LocalNetSpec.strDbValidator(strRole) + "\n"
+                + "  validator-party-hint = ${" + strEnv + "_PARTY_HINT}\n"
+                + "  domains.global.buy-extra-traffic {\n"
+                + "    min-topup-interval = ${MIN_TRAFFIC_TOPUP_INTERVAL}\n"
+                + "    target-throughput = ${TARGET_TRAFFIC_THROUGHPUT}\n"
+                + "  }\n"
+                + "}\n");
+        writeOver(dirOn.resolve("app-auth.conf"), auth.strConfSplice(strRole));
+    }
+
+
+    /**
+     * THE INCLUDE LINES FOR WHAT WAS WRITTEN rather than copied. The bundle's
+     * own app.conf includes its three roles by name and knows nothing of a
+     * fourth, so each generated participant's two files are included after
+     * them - and before the splice verifier override, which has to stay last.
+     *
+     * @param strNamespace canton or splice
+     * @param strDirApp the staging root, with forward slashes
+     * @return the lines to append, or ""
+     */
+    private String strIncludeGenerated(String strNamespace, String strDirApp) {
+        StringBuilder bld = new StringBuilder();
+        for (String strRole : lstRole) {
+            if (strRole == null || strRole.isBlank() || hasConf(strNamespace, strRole))
+                continue;
+            bld.append("\ninclude file(\"").append(strDirApp).append('/').append(strRole)
+                    .append("/on/app.conf\")\n");
+            bld.append("include file(\"").append(strDirApp).append('/').append(strRole)
+                    .append("/on/app-auth.conf\")\n");
+        }
+        return bld.toString();
+    }
+
+
+    /**
+     * WHICH SECRETS THE SV WILL ACCEPT - his report of 2026-11-17,
+     * `HTTP 401 Unauthorized POST at '/api/sv/v0/onboard/validator' ...
+     * Unknown secret.`
+     *
+     * `conf/splice/sv/app.conf` lists exactly two expected onboardings, the
+     * bundle's own app-provider and app-user, so a participant the bundle
+     * does not ship offered a secret the SV had never heard of and its
+     * validator app stopped at `Initialization failed`. The list is HOCON, so
+     * it cannot be appended to with a -C override; it is ASSIGNED AGAIN here,
+     * after every include, and HOCON takes the last assignment.
+     *
+     * The SV is not in it. It does not onboard itself with a secret - the
+     * bundle's own list does not name it either.
+     *
+     * @param strNamespace canton or splice
+     * @return the lines to append, or "" on the canton namespace
+     */
+    private String strOnboardings(String strNamespace) {
+        if (!LocalNetRunner.STR_NS_SPLICE.equals(strNamespace))
+            return "";
+        List<String> lstSecret = new ArrayList<>();
+        for (String strRole : lstRole) {
+            if (strRole == null || strRole.isBlank()
+                    || LocalNetPorts.STR_ROLE_SV.equals(strRole))
+                continue;
+            lstSecret.add("  { secret = ${" + LocalNetAuth.strEnvRole(strRole)
+                    + "_VALIDATOR_ONBOARDING_SECRET} }");
+        }
+        if (lstSecret.isEmpty())
+            return "";
+        return "\n# WRITTEN BY LocalNetStager - every participant this topology onboards\n"
+                + "canton.sv-apps.sv.expected-validator-onboardings = [\n"
+                + String.join(",\n", lstSecret) + "\n]\n";
+    }
+
+
+    /**
+     * @param strNamespace canton or splice
+     * @param strRole the participant
+     * @return whether the bundle ships a conf directory for it
+     */
+    private boolean hasConf(String strNamespace, String strRole) {
+        return Files.isDirectory(dirLocalnet().resolve("conf").resolve(strNamespace)
+                .resolve(strRole));
+    }
+
+
+    /**
+     * WHAT A PARTICIPANT THE BUNDLE DOES NOT SHIP NEEDS IN THE ENVIRONMENT,
+     * one name for one name off `env/app-user-auth-on.env` and
+     * `env/splice.env`: the profile, the party hint, the audience, the two
+     * user names and its own onboarding secret. Nothing the env files already
+     * set is replaced, so a bundle that grows one of these keeps it.
+     *
+     * @param mapEnv what the env files resolved to
+     */
+    private void putEnvGenerated(Map<String, String> mapEnv) {
+        String strAudience = mapEnv.getOrDefault("AUTH_APP_USER_AUDIENCE",
+                "https://canton.network.global");
+        String strHint = mapEnv.getOrDefault("PARTY_HINT", "raposza-localparty-1");
+        for (String strRole : lstRole) {
+            if (strRole == null || strRole.isBlank() || LST_ROLE_BUNDLE.contains(strRole))
+                continue;
+            String strEnv = LocalNetAuth.strEnvRole(strRole);
+            mapEnv.putIfAbsent(strEnv + "_PROFILE", "on");
+            mapEnv.putIfAbsent(strEnv + "_PARTY_HINT",
+                    strRole.replace('-', '_') + "_" + strHint);
+            mapEnv.putIfAbsent("AUTH_" + strEnv + "_AUDIENCE", strAudience);
+            mapEnv.putIfAbsent("AUTH_" + strEnv + "_VALIDATOR_USER_NAME", "ledger-api-user");
+            mapEnv.putIfAbsent("AUTH_" + strEnv + "_WALLET_ADMIN_USER_NAME", strRole);
+            mapEnv.putIfAbsent(strEnv + "_VALIDATOR_ONBOARDING_SECRET",
+                    strRole + "-validator-onboarding-secret");
+        }
     }
 
 
@@ -130,12 +308,15 @@ public final class LocalNetStager {
             Path fileConf = dirApp.resolve("app.conf");
             Files.copy(fileConfSrc, fileConf, StandardCopyOption.REPLACE_EXISTING);
 
-            for (String strRole : ARR_ROLE) {
-                Path dirRoleSrc = dirLocalnet().resolve("conf").resolve(strNamespace)
-                        .resolve(strRole);
-                if (!Files.isDirectory(dirRoleSrc))
+            for (String strRole : lstRole) {
+                if (strRole == null || strRole.isBlank())
                     continue;
-                copyTree(dirRoleSrc, dirApp.resolve(strRole).resolve("on"));
+                if (!hasConf(strNamespace, strRole)) {
+                    writeGenerated(strNamespace, strRole, dirApp);
+                    continue;
+                }
+                copyTree(dirLocalnet().resolve("conf").resolve(strNamespace).resolve(strRole),
+                        dirApp.resolve(strRole).resolve("on"));
                 writeAuth(strNamespace, strRole, dirApp);
             }
 
@@ -155,8 +336,10 @@ public final class LocalNetStager {
             // after the role files that set it - HOCON takes the last
             // assignment. Empty on the canton namespace and whenever the
             // bundle's own verifier is being kept.
+            strConf = strConf + strIncludeGenerated(strNamespace, strDirApp);
+            strConf = strConf + strOnboardings(strNamespace);
             if (LocalNetRunner.STR_NS_SPLICE.equals(strNamespace))
-                strConf = strConf + auth.strConfSpliceOverride();
+                strConf = strConf + auth.strConfSpliceOverride(lstRole);
             writeOver(fileConf, strConf);
             return fileConf;
         }
@@ -233,6 +416,7 @@ public final class LocalNetStager {
         readEnv(dirEnv.resolve("app-provider-auth-on.env"), mapEnv);
         readEnv(dirEnv.resolve("app-user-auth-on.env"), mapEnv);
         readEnv(dirEnv.resolve("sv-auth-on.env"), mapEnv);
+        putEnvGenerated(mapEnv);
         return mapEnv;
     }
 

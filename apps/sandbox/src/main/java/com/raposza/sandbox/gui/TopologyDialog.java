@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
+import com.raposza.runtime.localnet.LocalNetPorts;
 import com.raposza.sandbox.app.DiscoveryDoc;
 
 import java.awt.Component;
@@ -9,10 +10,22 @@ import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.ListSelectionModel;
 import javax.swing.WindowConstants;
 
 /**
@@ -29,14 +42,28 @@ import javax.swing.WindowConstants;
  * <h2>A FRAME, not a dialog - operator instruction, 2026-10-04</h2>
  *
  * His report: "This dialog is not an app window. Does not show up in the
- * panel below. It should." `JOptionPane.createDialog(null, ...)` owns the
- * dialog by Swing's hidden shared owner frame, so the toolkit marks it
- * transient for that frame and the window manager keeps it off the panel. It
- * is the first and only window of the run when it opens, so it is shown as
- * an application window of its own: a `JFrame`, with the application's icon,
- * and the event thread held in a {@link SecondaryLoop} until it is answered -
- * which is what a modal dialog does underneath, so the caller still gets the
- * answer as a return value.
+ * panel below." `JOptionPane.createDialog(null, ...)` owns the dialog by
+ * Swing's hidden shared owner frame, so the toolkit marks it transient for
+ * that frame and the window manager keeps it off the panel. It is the first
+ * and only window of the run when it opens, so it is shown as an application
+ * window of its own: a `JFrame`, with the application's icon, and the event
+ * thread held in a {@link SecondaryLoop} until it is answered - which is what
+ * a modal dialog does underneath, so the caller still gets the answer as a
+ * return value.
+ *
+ * <h2>ADVANCED - his instruction of 2026-11-17</h2>
+ *
+ * A third button that answers nothing. It expands the window to show the
+ * LocalNetND participants as a list, with `+` to name another and `-` to drop
+ * the selected one, and it REPLACES THE BUTTON ROW WITH OK AND CANCEL - his
+ * instruction of 2026-11-17, "the buttons are not logical. Here it should be
+ * Ok and Cancel." OK starts the topology the panel is about, which is
+ * LocalNetND; Cancel folds the panel away, restores the list as it stood when
+ * the panel opened, and puts the first question back. The SV cannot be dropped: his answer 3 of that day, "the
+ * SV will have to be there for coins and such". The list this returns is the
+ * topology's participant set in list order, which is what
+ * {@link LocalNetPorts#ofRoles} numbers the ports from - a dropped
+ * participant keeps its index so the ones above it do not move.
  *
  * <h2>The values are the discovery document's, not new ones</h2>
  *
@@ -53,17 +80,51 @@ import javax.swing.WindowConstants;
  */
 final class TopologyDialog {
 
+    /** The participant that is in every LocalNetND - his answer 3, 2026-11-17. */
+    static final String STR_ROLE_SV = "sv";
+
+    /** The stock three, in the order their ports are numbered. */
+    static final List<String> LST_ROLE_DEFAULT =
+            List.of(STR_ROLE_SV, "app-provider", "app-user");
+
     private static final String STR_TITLE = "Raposza Sandbox";
 
     private static final String STR_SINGLE = "Single participant";
 
     private static final String STR_LOCALNET = "LocalNetND";
 
+    private static final String STR_ADVANCED = "Advanced";
+
+    /** What the expanded window asks instead - his instruction of 2026-11-17. */
+    private static final String STR_OK = "OK";
+
+    private static final String STR_CANCEL = "Cancel";
+
     private static final String STR_ASK = "What should this Sandbox start?";
 
     private static final String STR_DETAIL =
-            "Single participant - one Canton, one database, the released Sandbox.\n"
+            "Single participant - one Canton, one database, the released Sandbox.<br>"
             + "LocalNetND - the Splice network natively: sv, app-provider and app-user.";
+
+    private static final String STR_ROLES = "LocalNetND participants";
+
+    private static final String STR_ADD = "+";
+
+    private static final String STR_REMOVE = "-";
+
+    private static final String STR_ASK_NAME = "Name of the new participant:";
+
+    /**
+     * WHAT A NAME MAY BE. It becomes a conf key, a PostgreSQL database name
+     * and a port label, so it is held to what all three take without quoting:
+     * a letter first, then letters, digits and hyphens.
+     */
+    private static final Pattern PAT_ROLE = Pattern.compile("[a-z][a-z0-9-]*");
+
+    /** `participant_<name>` has to stay inside PostgreSQL's 63-byte identifier. */
+    private static final int N_NAME_MAX = 20;
+
+    private static final int N_ROWS_LIST = 6;
 
 
     private TopologyDialog() {
@@ -75,12 +136,12 @@ final class TopologyDialog {
      * dispatching events while it holds the caller.
      *
      * @param owner the component to centre on, or null for the screen
-     * @return one of the DiscoveryDoc STR_TOPOLOGY constants, or null when the
-     *         window was closed - which is a refusal to start anything
+     * @return what to start, or null when the window was closed - which is a
+     *         refusal to start anything
      */
-    static String strChoose(Component owner) {
+    static Choice choose(Component owner) {
         JFrame frm = frmBuild(owner);
-        PaneUnselected pane = (PaneUnselected) frm.getContentPane().getComponent(0);
+        PaneTopology pane = paneOf(frm);
         SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
         // SETTING THE VALUE IS THE ANSWER, and the loop ends on it. Closing the
         // window ends it with the value still unset.
@@ -94,8 +155,16 @@ final class TopologyDialog {
         });
         frm.setVisible(true);
         loop.enter();
+        List<String> lstRole = pane.lstRole();
         frm.dispose();
-        return strTopologyOf(pane.getValue());
+        String strTopology = strTopologyOf(pane.getValue());
+        if (strTopology == null)
+            return null;
+        // THE ROLES MEAN NOTHING IN THE SINGLE TOPOLOGY - one participant has
+        // no list to carry.
+        return DiscoveryDoc.STR_TOPOLOGY_LOCALNET.equals(strTopology)
+                ? new Choice(strTopology, lstRole)
+                : new Choice(strTopology, List.of());
     }
 
 
@@ -114,7 +183,32 @@ final class TopologyDialog {
         // NOTHING, so each one sets the pane's value itself.
         JButton btnSingle = btnOption(STR_SINGLE);
         JButton btnLocalNet = btnOption(STR_LOCALNET);
-        Object[] arrOption = { btnSingle, btnLocalNet };
+        // ADVANCED IS NOT AN ANSWER, so it does not carry the accent and it
+        // never sets the pane's value. It only expands the window.
+        JButton btnAdvanced = new JButton(STR_ADVANCED);
+        btnAdvanced.setFocusPainted(false);
+        Object[] arrOption = { btnSingle, btnLocalNet, btnAdvanced };
+        // THE EXPANDED WINDOW ASKS SOMETHING ELSE. OK is an answer and
+        // carries the accent; Cancel is not and does not.
+        JButton btnOk = btnOption(STR_OK);
+        JButton btnCancel = new JButton(STR_CANCEL);
+        btnCancel.setFocusPainted(false);
+        Object[] arrOptionAdvanced = { btnOk, btnCancel };
+
+        DefaultListModel<String> model = new DefaultListModel<>();
+        for (String strRole : LST_ROLE_DEFAULT) {
+            model.addElement(strRole);
+        }
+        JList<String> lstView = new JList<>(model);
+        lstView.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        lstView.setVisibleRowCount(N_ROWS_LIST);
+        JButton btnAdd = new JButton(STR_ADD);
+        JButton btnRemove = new JButton(STR_REMOVE);
+        JPanel pnlRoles = pnlRolesOf(lstView, btnAdd, btnRemove);
+        // CLOSED UNTIL ASKED FOR. The window packs to the question alone and
+        // grows once, when Advanced is clicked.
+        pnlRoles.setVisible(false);
+
         // NOT showOptionDialog. Passing a null initialValue is NOT enough,
         // measured 2026-09-22: JOptionPane.selectInitialValue() still moves
         // focus to the first option, and the look and feel then draws it as
@@ -126,17 +220,39 @@ final class TopologyDialog {
         // THE BUTTONS STAY FOCUSABLE. Making them unfocusable would also
         // unselect them and would take the keyboard away from the window
         // altogether, which is a worse answer than the one being fixed.
-        PaneUnselected pane = new PaneUnselected(STR_ASK + "\n\n" + STR_DETAIL, arrOption);
+        PaneTopology pane = new PaneTopology(pnlMessageOf(pnlRoles), arrOption, model);
         btnSingle.addActionListener(evt -> pane.setValue(STR_SINGLE));
         btnLocalNet.addActionListener(evt -> pane.setValue(STR_LOCALNET));
+        btnOk.addActionListener(evt -> pane.setValue(STR_OK));
 
         JFrame frm = new JFrame(STR_TITLE);
         AppIcon.apply(frm);
-        // THE CLOSE IS A REFUSAL, reported by strChoose, never an exit from here.
+        // THE CLOSE IS A REFUSAL, reported by choose, never an exit from here.
         frm.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         frm.getContentPane().add(pane);
         frm.getRootPane().setDefaultButton(null);
         frm.setResizable(false);
+        // WHAT CANCEL PUTS BACK: the list as it stood when the panel was
+        // opened, so an edit that is cancelled is not kept.
+        List<String> lstRoleBefore = new ArrayList<>();
+        btnAdvanced.addActionListener(evt -> {
+            lstRoleBefore.clear();
+            lstRoleBefore.addAll(lstRoleOf(model));
+            pnlRoles.setVisible(true);
+            pane.setOptions(arrOptionAdvanced);
+            reshape(frm, owner);
+        });
+        btnCancel.addActionListener(evt -> {
+            model.clear();
+            for (String strRole : lstRoleBefore) {
+                model.addElement(strRole);
+            }
+            pnlRoles.setVisible(false);
+            pane.setOptions(arrOption);
+            reshape(frm, owner);
+        });
+        btnAdd.addActionListener(evt -> add(frm, model));
+        btnRemove.addActionListener(evt -> remove(frm, model, lstView.getSelectedValue()));
         // WHAT createDialog DID AND A FRAME DOES NOT: the pane's own focus
         // rule, applied once the window has the focus.
         frm.addWindowFocusListener(new WindowAdapter() {
@@ -159,6 +275,31 @@ final class TopologyDialog {
 
 
     /**
+     * REPACKED, RE-CENTRED, AND THE DEFAULT BUTTON CLEARED AGAIN.
+     * `setOptions` builds a new button row, and a look and feel that rings a
+     * default button would answer the question the focus rules in
+     * {@link #frmBuild} exist to leave open.
+     *
+     * @param frm the window
+     * @param owner what it is centred on, or null for the screen
+     */
+    private static void reshape(JFrame frm, Component owner) {
+        frm.getRootPane().setDefaultButton(null);
+        frm.pack();
+        frm.setLocationRelativeTo(owner);
+    }
+
+
+    /**
+     * @param frm a frame from {@link #frmBuild}
+     * @return its option pane
+     */
+    static PaneTopology paneOf(JFrame frm) {
+        return (PaneTopology) frm.getContentPane().getComponent(0);
+    }
+
+
+    /**
      * BY VALUE, not by index. `getValue()` answers with the option set by a
      * button, and with UNINITIALIZED_VALUE or null when nothing was chosen -
      * which is a refusal to start anything.
@@ -169,14 +310,147 @@ final class TopologyDialog {
     static String strTopologyOf(Object objChosen) {
         if (STR_SINGLE.equals(objChosen))
             return DiscoveryDoc.STR_TOPOLOGY_SANDBOX;
-        if (STR_LOCALNET.equals(objChosen))
+        if (STR_LOCALNET.equals(objChosen) || STR_OK.equals(objChosen))
             return DiscoveryDoc.STR_TOPOLOGY_LOCALNET;
         return null;
     }
 
 
     /**
-     * BOTH OPTIONS CARRY THE ACCENT, and neither carries anything else.
+     * WHY A NAME IS REFUSED, in the operator's words, or null when it is
+     * taken. Separate from the dialog so the rule can be measured without a
+     * display.
+     *
+     * @param strNameNew what was typed, as typed
+     * @param lstRole the participants already in the list
+     * @return the refusal to show, or null when the name is acceptable
+     */
+    static String strRefusalOf(String strNameNew, List<String> lstRole) {
+        if (strNameNew == null || strNameNew.isBlank())
+            return "A participant needs a name.";
+        String strName = strNameNew.trim();
+        if (strName.length() > N_NAME_MAX)
+            return "A name is at most " + N_NAME_MAX + " characters: " + strName;
+        if (!PAT_ROLE.matcher(strName).matches())
+            return "A name is lower-case letters, digits and hyphens, and starts with a letter: "
+                    + strName;
+        if (lstRole.contains(strName))
+            return "There is already a participant called " + strName + ".";
+        if (lstRole.size() >= LocalNetPorts.N_ROLE_MAX)
+            return "The port block holds " + LocalNetPorts.N_ROLE_MAX + " participants.";
+        return null;
+    }
+
+
+    /**
+     * WHY A PARTICIPANT CANNOT GO, or null when it can. The SV stays: his
+     * answer 3 of 2026-11-17.
+     *
+     * @param strRole the selected participant, or null when nothing is selected
+     * @return the refusal to show, or null when the participant can be dropped
+     */
+    static String strRemovalRefusalOf(String strRole) {
+        if (strRole == null)
+            return "Select the participant to remove.";
+        if (STR_ROLE_SV.equals(strRole))
+            return "The SV stays - the network has no coins without it.";
+        return null;
+    }
+
+
+    /**
+     * @param frm what the input dialog is centred on
+     * @param model the list being added to
+     */
+    private static void add(JFrame frm, DefaultListModel<String> model) {
+        String strTyped = Modals.strInput(frm, STR_ASK_NAME, STR_ADVANCED);
+        if (strTyped == null)
+            return;
+        String strName = strTyped.trim().toLowerCase(Locale.ROOT);
+        String strRefusal = strRefusalOf(strName, lstRoleOf(model));
+        if (strRefusal != null) {
+            Modals.warn(frm, strRefusal);
+            return;
+        }
+        model.addElement(strName);
+        frm.pack();
+    }
+
+
+    /**
+     * @param frm what the refusal is centred on
+     * @param model the list being removed from
+     * @param strRole the selected participant, or null
+     */
+    private static void remove(JFrame frm, DefaultListModel<String> model, String strRole) {
+        String strRefusal = strRemovalRefusalOf(strRole);
+        if (strRefusal != null) {
+            Modals.warn(frm, strRefusal);
+            return;
+        }
+        model.removeElement(strRole);
+    }
+
+
+    /**
+     * @param model the list's model
+     * @return what it holds, in order
+     */
+    private static List<String> lstRoleOf(DefaultListModel<String> model) {
+        List<String> lstRole = new ArrayList<>(model.size());
+        for (int idx = 0; idx < model.size(); idx++) {
+            lstRole.add(model.get(idx));
+        }
+        return lstRole;
+    }
+
+
+    /**
+     * @param pnlRoles the participant panel, hidden until Advanced is clicked
+     * @return the pane's message component
+     */
+    private static JPanel pnlMessageOf(JPanel pnlRoles) {
+        JPanel pnl = new JPanel();
+        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
+        pnl.setOpaque(false);
+        pnl.add(new JLabel(STR_ASK));
+        pnl.add(Box.createVerticalStrut(GuiTheme.N_GAP));
+        pnl.add(new JLabel("<html>" + STR_DETAIL + "</html>"));
+        pnl.add(pnlRoles);
+        return pnl;
+    }
+
+
+    /**
+     * @param lstView the participant list
+     * @param btnAdd the + button
+     * @param btnRemove the - button
+     * @return the panel that holds all three
+     */
+    private static JPanel pnlRolesOf(JList<String> lstView, JButton btnAdd, JButton btnRemove) {
+        JPanel pnlButton = new JPanel();
+        pnlButton.setLayout(new BoxLayout(pnlButton, BoxLayout.X_AXIS));
+        pnlButton.setOpaque(false);
+        pnlButton.add(btnAdd);
+        pnlButton.add(Box.createHorizontalStrut(GuiTheme.N_GAP));
+        pnlButton.add(btnRemove);
+        pnlButton.add(Box.createHorizontalGlue());
+
+        JPanel pnl = new JPanel();
+        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
+        pnl.setOpaque(false);
+        pnl.add(Box.createVerticalStrut(GuiTheme.N_PAD_CARD));
+        pnl.add(new JLabel(STR_ROLES));
+        pnl.add(Box.createVerticalStrut(GuiTheme.N_GAP));
+        pnl.add(new JScrollPane(lstView));
+        pnl.add(Box.createVerticalStrut(GuiTheme.N_GAP));
+        pnl.add(pnlButton);
+        return pnl;
+    }
+
+
+    /**
+     * BOTH ANSWERS CARRY THE ACCENT, and neither carries anything else.
      * `gui_design.md` section 3: the accent token is `2563EB`, and
      * {@link GuiTheme#colTextOn} picks black or white off the fill's Rec. 709
      * luma so the label is readable in either theme rather than white on a
@@ -200,17 +474,39 @@ final class TopologyDialog {
     }
 
 
+    /**
+     * What the operator chose.
+     *
+     * @param strTopology one of the `DiscoveryDoc.STR_TOPOLOGY_*` words
+     * @param lstRole the LocalNetND participants in port order, empty for the
+     *        single topology
+     */
+    record Choice(String strTopology, List<String> lstRole) {
+    }
+
+
     /** A pane that leaves the focus where it found it - see frmBuild. */
-    private static final class PaneUnselected extends JOptionPane {
+    static final class PaneTopology extends JOptionPane {
 
         private static final long serialVersionUID = 1L;
 
+        private final transient DefaultListModel<String> model;
 
-        PaneUnselected(String strMessage, Object[] arrOption) {
-            super(strMessage, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION,
+
+        PaneTopology(Component cmpMessage, Object[] arrOption, DefaultListModel<String> modelNew) {
+            super(cmpMessage, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION,
                     null, arrOption, null);
+            this.model = modelNew;
             // SO THE PANE CAN HOLD THE FOCUS ITSELF - see below.
             setFocusable(true);
+        }
+
+
+        /**
+         * @return the participants as the list holds them, in order
+         */
+        List<String> lstRole() {
+            return lstRoleOf(model);
         }
 
 

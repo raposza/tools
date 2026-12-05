@@ -103,7 +103,8 @@ The Canton 3.x Ledger API client is `Lapi2Client`, over Ledger API v2.
 
 ## Requirements
 
-* JDK 21
+* JDK 21, an OpenJDK build - a commercial Oracle JDK and GraalVM cannot run
+  Canton 3.x
 * Maven 3.9+
 
 ## Build and test

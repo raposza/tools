@@ -303,6 +303,12 @@ public record RaposzaSettings(Path dirHome, int nPortMint, int nPortDiscovery, S
      */
     private static final String STR_DIR_FIXTURE_ROOT = "fixtures";
 
+    /** Where a fixture goes when the state root cannot hold long names. */
+    private static final String STR_DIR_FIXTURE_FALLBACK = "raposza-fixtures";
+
+    /** Longer than a reduced-limit filesystem takes, shorter than any takes. */
+    private static final int N_LEN_NAME_PROBE = 200;
+
     private static final String STR_DIR_MINT_KEYS = "jwtmint/keys";
 
     /** Where the RAWARs the Sandbox serves are developed, one directory each. */
@@ -512,6 +518,88 @@ public record RaposzaSettings(Path dirHome, int nPortMint, int nPortDiscovery, S
 
 
     /**
+     * One named fixture's store, on a filesystem that can hold what the
+     * build writes into it.
+     *
+     * MEASURED 2026-11-14: a 3.6 or later `dpm build` writes dependency
+     * names of up to 156 bytes - `daml-script-stable-` and a module path,
+     * then a 64-character hash, then `.dalf` - and an eCryptfs home caps a
+     * name at 143, so the build fails with `openBinaryFile: invalid
+     * argument (File name too long)` and no test data is staged. A staged
+     * project is regenerated per window and removed with it, so moving it
+     * costs the build and nothing else.
+     *
+     * @param strName the fixture, e.g. `aviation`
+     * @return {@link #dirFixture} when its filesystem takes a long name,
+     *         else the same leaf under the system temporary directory
+     */
+    public Path dirFixtureUsable(String strName) {
+        return dirFixtureUsable(strName, flagLongNames(dirFixture(strName)));
+    }
+
+
+    /**
+     * @param strName the fixture
+     * @param flagLongNamesHere whether the state root takes a long name
+     * @return the store those two describe
+     */
+    Path dirFixtureUsable(String strName, boolean flagLongNamesHere) {
+        if (flagLongNamesHere)
+            return dirFixture(strName);
+        if (strName == null || strName.trim().isEmpty())
+            throw new IllegalArgumentException("a fixture name is required");
+        return Path.of(System.getProperty("java.io.tmpdir", "."))
+                .resolve(STR_DIR_FIXTURE_FALLBACK).resolve(strName.trim())
+                .toAbsolutePath().normalize();
+    }
+
+
+    /**
+     * Whether a directory's filesystem accepts a name long enough to build
+     * in.
+     *
+     * NOTHING IS CREATED TO ANSWER IT. The nearest EXISTING ancestor is
+     * probed, because the limit belongs to the filesystem and not to the
+     * leaf, and a getter that created a directory would leave an empty one
+     * behind on every open.
+     *
+     * A probe that fails for any other reason - no permission, a full disk
+     * - answers false as well: the temporary directory is the better place
+     * to build in either way.
+     *
+     * @param dirHere the directory the answer is wanted for
+     * @return whether a long name can be created beside it
+     */
+    static boolean flagLongNames(Path dirHere) {
+        Path dirProbe = dirHere == null ? null : dirHere.toAbsolutePath();
+        while (dirProbe != null && !Files.isDirectory(dirProbe)) {
+            dirProbe = dirProbe.getParent();
+        }
+        if (dirProbe == null)
+            return false;
+
+        Path fileProbe = dirProbe.resolve("raposza-probe-"
+                + "n".repeat(N_LEN_NAME_PROBE));
+        try {
+            Files.createFile(fileProbe);
+            return true;
+        }
+        catch (IOException | RuntimeException ex) {
+            LOG.debug("a long name is refused in {}", dirProbe, ex);
+            return false;
+        }
+        finally {
+            try {
+                Files.deleteIfExists(fileProbe);
+            }
+            catch (IOException ex) {
+                LOG.debug("probe not removed: {}", fileProbe, ex);
+            }
+        }
+    }
+
+
+    /**
      * @return where the JWT mint's JWKS lives
      */
     public Path dirMintKeys() {
@@ -537,6 +625,23 @@ public record RaposzaSettings(Path dirHome, int nPortMint, int nPortDiscovery, S
      */
     public LocalNetPorts portsLocalNet() {
         return LocalNetPorts.ofFirst(nPortFirst, nPortUiFirst, nPortPostgres);
+    }
+
+
+    /**
+     * THE SAME BLOCK FOR A TOPOLOGY THAT IS NOT THE STOCK THREE - his
+     * instruction of 2026-11-17, `todo.md` A-95. The three first ports are
+     * settings; WHICH participants sit in the block is the window's, so the
+     * list is passed in and nothing about it is stored here.
+     *
+     * @param lstRole the participants, in index order, a blank reserving an
+     *        index
+     * @return the numbering
+     * @throws IllegalArgumentException when the list cannot be numbered -
+     *         unlike the method above, which never throws
+     */
+    public LocalNetPorts portsLocalNet(List<String> lstRole) {
+        return LocalNetPorts.ofRoles(lstRole, nPortFirst, nPortUiFirst, nPortPostgres);
     }
 
 

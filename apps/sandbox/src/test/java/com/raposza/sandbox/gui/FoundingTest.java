@@ -9,8 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.localnet.LocalNetPorts;
 
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 /**
  * The founding-snapshot decisions, with no display and no cluster.
@@ -106,6 +109,32 @@ class FoundingTest {
         assertTrue(strKey.contains("3.5.14"), strKey);
         assertTrue(strKey.contains("30010"), strKey);
         assertTrue(strKey.contains("32101"), strKey);
+    }
+
+
+    /**
+     * THE KEY FOLLOWS EVERY PORT - his report of 2026-11-17, `Network does
+     * not come up`. Both of these numberings open at 30010 and put PostgreSQL
+     * on 32101, so the key that named only those two restored one topology's
+     * cluster into another and the mediator dialled a sequencer that was not
+     * there.
+     */
+    @Test
+    void theLocalNetKeySeparatesTwoNumberingsWithTheSameFirstPort() {
+        LocalNetPorts portsThree = LocalNetPorts.ofDefaults();
+        LocalNetPorts portsFour = LocalNetPorts.ofRoles(
+                List.of("sv", "app-provider", "app-user", "alice"), 30010, 31000, 32101);
+
+        String strThree = Founding.strKeyOfLocalNet("0.10.2", VERSION,
+                Edition.OPEN_SOURCE, portsThree);
+
+        assertEquals(portsThree.nPortFirst(), portsFour.nPortFirst());
+        assertNotEquals(strThree, Founding.strKeyOfLocalNet("0.10.2", VERSION,
+                Edition.OPEN_SOURCE, portsFour));
+        // THE SAME NUMBERING IS THE SAME KEY, every time it is asked.
+        assertEquals(strThree, Founding.strKeyOfLocalNet("0.10.2", VERSION,
+                Edition.OPEN_SOURCE, LocalNetPorts.ofDefaults()));
+        assertTrue(strThree.contains("30010"), strThree);
     }
 
 

@@ -36,12 +36,13 @@ and no backports; a fix arrives as a new version.
 
 ## When this was last reviewed
 
-**Reviewed 2026-10-31 for 0.6.3**, against the tree as it stands -
+**Reviewed 2026-12-05 for 0.7.0**, against the tree as it stands -
 `docs/security-review.md` carries the result, with Raposza OIDC at 0.5.1. The
 first review was 2026-09-25, the second 2026-09-26 for 0.4.0, the third
 2026-09-27 for 0.4.1, the fourth 2026-10-05 for 0.5.0, the fifth 2026-10-06
 for 0.5.0, the sixth 2026-10-14 for 0.6.0, the seventh 2026-10-14 for 0.6.1,
-the eighth 2026-10-26 for 0.6.2.
+the eighth 2026-10-26 for 0.6.2, the ninth 2026-10-31 for 0.6.3, the tenth
+2026-11-17 for 0.6.4, which was not released.
 
 ## The short statement of the model
 
@@ -79,11 +80,17 @@ network anyone else is on. Six consequences you should read before running it:
   under `~/.raposza` and `~/.splice`, mostly with your umask's permissions.
 * **The debug log gathers all of it into one file you are asked to send.**
   Every Sandbox window writes `logs/sandbox-<time>-<pid>.log` under the
-  Raposza directory: every log line, unfiltered - the test credentials above
-  and LocalNetND's token that never expires among them - the settings file,
-  and the proxy and Java environment variables exactly as they are set. A
-  proxy password in `HTTPS_PROXY`, `HTTP_PROXY` or `JAVA_TOOL_OPTIONS` is in
-  it. Read it before you attach it anywhere.
+  Raposza directory: every log line - the test credentials above and
+  LocalNetND's token that never expires among them - the settings file, and
+  the proxy and Java environment variables. A proxy password in
+  `HTTPS_PROXY`, `HTTP_PROXY` or `JAVA_TOOL_OPTIONS` is in it.
+* **One class of content is replaced in it, and it is not the credentials.**
+  Your account name, your home directory, the computer name and the Windows
+  domain are written as `[username]`, `[home]`, `[host]` and `[domain]`, and
+  anything shaped like a bearer token as `[token]` - in the file and on the
+  terminal both. Nothing else is removed. The file is no safer to post than
+  it was; it simply no longer says who you are. Read it before you attach it
+  anywhere.
 
 `docs/security-review.md` is the full posture document: what executes, what is
 downloaded and how its integrity is established, what listens and with what

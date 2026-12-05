@@ -97,6 +97,11 @@ public final class SpliceCanton {
 
         String strNamed = versions == null ? null : versions.strCanton();
         String strLine = strLineOf(strNamed);
+        // NO PAGE, BUT A JAR. 0.10.2 ships no version page, and without this
+        // the start fell to the newest 3.x installed - a whole minor line
+        // below what the bundle wants, said as UNCHECKED and started anyway.
+        if (strLine == null && versions != null)
+            strLine = versions.strCantonLineJar();
         CantonInstallation instBest = null;
         for (CantonInstallation inst : lstCanton == null ? List.<CantonInstallation>of() : lstCanton) {
             if (!inst.hasRuntime() || inst.version().major() < N_MAJOR_MIN)
@@ -119,14 +124,23 @@ public final class SpliceCanton {
         }
 
         if (instBest == null) {
+            String strWhyLine = strNamed == null
+                    ? "its own jar was built against that line"
+                    : "it is released on " + strNamed;
             return new Choice(null, null, "Splice " + strSplice + " needs a Canton of the "
-                    + strLine + " line - it is released on " + strNamed + " - and none is"
+                    + strLine + " line - " + strWhyLine + " - and none is"
                     + " installed. Install the newest Daml SDK " + strLine + " release through"
                     + " DPM, then start again.", strLine);
         }
-        String strWhy = instBest.version().toString().equals(strNamed)
-                ? "the Canton it is released on"
-                : "released on " + strNamed + "; the newest " + strLine + " installed";
+        String strWhy;
+        if (strNamed == null)
+            strWhy = "the newest " + strLine + " installed; the bundle names no"
+                    + " Canton, so the line is its jar's";
+        else if (instBest.version().toString().equals(strNamed))
+            strWhy = "the Canton it is released on";
+        else
+            strWhy = "released on " + strNamed + "; the newest " + strLine
+                    + " installed";
         return new Choice(instBest, "Splice " + strSplice + " on Canton " + strOf(instBest)
                 + " - " + strWhy + ". " + instBest.fileRuntime(), null, null);
     }

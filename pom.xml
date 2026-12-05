@@ -20,7 +20,7 @@
 
     <groupId>com.raposza</groupId>
     <artifactId>raposza-aggregator</artifactId>
-    <version>0.6.3</version>
+    <version>0.7.0</version>
     <packaging>pom</packaging>
     <name>raposza</name>
 
@@ -59,16 +59,50 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-clean-plugin</artifactId>
                     <version>${maven.clean.version}</version>
+                    <dependencies>
+                        <!-- Forced since 2026-11-25, in place of the
+                             release the plugin brings: plexus-utils 4.0.3 (CVE-2025-67030,
+                             GHSA-6fmv-xxpf-w3cw, fixed in 4.0.3), as
+                             platform/pom.xml forces it; this aggregator
+                             inherits nothing from there. -->
+                        <dependency>
+                            <groupId>org.codehaus.plexus</groupId>
+                            <artifactId>plexus-utils</artifactId>
+                            <version>4.0.3</version>
+                        </dependency>
+                    </dependencies>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-install-plugin</artifactId>
                     <version>${maven.install.version}</version>
+                    <dependencies>
+                        <!-- Forced since 2026-11-25, in place of the
+                             release the plugin brings: plexus-utils 4.0.3 (CVE-2025-67030,
+                             GHSA-6fmv-xxpf-w3cw, fixed in 4.0.3), as
+                             platform/pom.xml forces it. -->
+                        <dependency>
+                            <groupId>org.codehaus.plexus</groupId>
+                            <artifactId>plexus-utils</artifactId>
+                            <version>4.0.3</version>
+                        </dependency>
+                    </dependencies>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-deploy-plugin</artifactId>
                     <version>${maven.deploy.version}</version>
+                    <dependencies>
+                        <!-- Forced since 2026-11-25, in place of the
+                             release the plugin brings: plexus-utils 4.0.3 (CVE-2025-67030,
+                             GHSA-6fmv-xxpf-w3cw, fixed in 4.0.3), as
+                             platform/pom.xml forces it. -->
+                        <dependency>
+                            <groupId>org.codehaus.plexus</groupId>
+                            <artifactId>plexus-utils</artifactId>
+                            <version>4.0.3</version>
+                        </dependency>
+                    </dependencies>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -102,6 +136,17 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-site-plugin</artifactId>
                     <version>${maven.site.version}</version>
+                    <dependencies>
+                        <!-- Forced since 2026-11-25, in place of the
+                             release the plugin brings: jsoup 1.23.2 (GHSA-65r4-943x-97jj,
+                             GHSA-pmhh-3w7g-xqp8; fixed in 1.23.2 and
+                             1.23.1), as platform/pom.xml forces it. -->
+                        <dependency>
+                            <groupId>org.jsoup</groupId>
+                            <artifactId>jsoup</artifactId>
+                            <version>1.23.2</version>
+                        </dependency>
+                    </dependencies>
                 </plugin>
             </plugins>
         </pluginManagement>

@@ -4,6 +4,8 @@ package com.raposza.runtime.localnet;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -122,11 +124,7 @@ public record LocalNetAuth(String strType, String strUrlJwks, String strSecret,
      * validator. `scan-apps.scan-app` is NOT here - the shipped conf gives it
      * no auth block and its UI carries none either.
      */
-    private static final String[] ARR_PATH_APP = {
-            "canton.validator-apps.sv-validator_backend",
-            "canton.validator-apps.app-provider-validator_backend",
-            "canton.validator-apps.app-user-validator_backend",
-            "canton.sv-apps.sv" };
+    private static final String STR_PATH_SV_APP = "canton.sv-apps.sv";
 
     private static final String STR_NL = "\n";
 
@@ -392,6 +390,19 @@ public record LocalNetAuth(String strType, String strUrlJwks, String strSecret,
      *         bundle's own verifier is being kept
      */
     public String strConfSpliceOverride() {
+        return strConfSpliceOverride(LocalNetPorts.LST_ROLE);
+    }
+
+
+    /**
+     * THE SAME OVERRIDE FOR A TOPOLOGY THAT IS NOT THE STOCK THREE - his
+     * instruction of 2026-11-17, `todo.md` A-95. One validator backend per
+     * participant, the SV app beside them.
+     *
+     * @param lstRole the participants this stack runs, blanks ignored
+     * @return the lines to append to the splice namespace's app.conf, or ""
+     */
+    public String strConfSpliceOverride(List<String> lstRole) {
         if (!isJwks())
             return "";
 
@@ -399,7 +410,7 @@ public record LocalNetAuth(String strType, String strUrlJwks, String strSecret,
         sb.append(STR_NL);
         sb.append("# WRITTEN BY LocalNetStager - the splice apps verify what the")
                 .append(" participants verify").append(STR_NL);
-        for (String strPath : ARR_PATH_APP) {
+        for (String strPath : lstPathApp(lstRole)) {
             sb.append(strPath).append(".auth = \"\"").append(STR_NL);
             sb.append(strPath).append(".auth = {").append(STR_NL);
             sb.append("  algorithm = \"rs-256\"").append(STR_NL);
@@ -407,6 +418,72 @@ public record LocalNetAuth(String strType, String strUrlJwks, String strSecret,
             sb.append("  jwks-url = \"").append(strUrlJwks).append("\"").append(STR_NL);
             sb.append("}").append(STR_NL);
         }
+        return sb.toString();
+    }
+
+
+    /**
+     * Every splice app that carries an `auth` block, MEASURED off the
+     * bundle's own `conf/splice/&lt;role&gt;/app-auth.conf`: one validator
+     * backend per participant, and `sv-apps.sv`, which takes the same
+     * `${_sv_auth}` as the SV's own validator. `scan-apps.scan-app` is NOT
+     * here - the shipped conf gives it no auth block and its UI carries none
+     * either.
+     *
+     * @param lstRole the participants this stack runs
+     * @return the configuration paths, the SV app last
+     */
+    private static List<String> lstPathApp(List<String> lstRole) {
+        List<String> lstOut = new ArrayList<>();
+        for (String strRole : lstRole) {
+            if (strRole != null && !strRole.isBlank())
+                lstOut.add("canton.validator-apps." + strRole + "-validator_backend");
+        }
+        lstOut.add(STR_PATH_SV_APP);
+        return lstOut;
+    }
+
+
+    /**
+     * THE VALIDATOR APP'S AUTH BLOCK for a participant the bundle does not
+     * ship, in the shape of its own `conf/splice/app-user/app-auth.conf` read
+     * at Splice 0.10.2: the self-signed Ledger API credential, no admin-api
+     * auth, the app's own HS256 verifier and the two user names.
+     *
+     * THE JWKS CASE IS NOT HERE. {@link #strConfSpliceOverride} replaces the
+     * `auth` block of every validator app after the includes, this one
+     * included, for the reason its own comment gives.
+     *
+     * @param strRole the participant
+     * @return the file's whole content
+     */
+    public String strConfSplice(String strRole) {
+        String strEnv = strEnvRole(strRole);
+        StringBuilder sb = new StringBuilder();
+        sb.append("# WRITTEN BY LocalNetStager - a participant the bundle does not ship")
+                .append(STR_NL);
+        sb.append("canton.validator-apps.").append(strRole).append("-validator_backend {")
+                .append(STR_NL);
+        sb.append("  participant-client = {").append(STR_NL);
+        sb.append("    ledger-api.auth-config = {").append(STR_NL);
+        sb.append("      type = \"self-signed\"").append(STR_NL);
+        sb.append("      user = ${AUTH_").append(strEnv).append("_VALIDATOR_USER_NAME}")
+                .append(STR_NL);
+        sb.append("      audience = ${AUTH_").append(strEnv).append("_AUDIENCE}").append(STR_NL);
+        sb.append("      secret = \"").append(STR_SECRET).append("\"").append(STR_NL);
+        sb.append("    }").append(STR_NL);
+        sb.append("    admin-api.auth-config.type = \"none\"").append(STR_NL);
+        sb.append("  }").append(STR_NL);
+        sb.append("  auth = {").append(STR_NL);
+        sb.append("    algorithm = \"hs-256-unsafe\"").append(STR_NL);
+        sb.append("    audience = ${AUTH_").append(strEnv).append("_AUDIENCE}").append(STR_NL);
+        sb.append("    secret = \"").append(STR_SECRET).append("\"").append(STR_NL);
+        sb.append("  }").append(STR_NL);
+        sb.append("  ledger-api-user = ${AUTH_").append(strEnv).append("_VALIDATOR_USER_NAME}")
+                .append(STR_NL);
+        sb.append("  validator-wallet-users.0 = ${AUTH_").append(strEnv)
+                .append("_WALLET_ADMIN_USER_NAME}").append(STR_NL);
+        sb.append("}").append(STR_NL);
         return sb.toString();
     }
 

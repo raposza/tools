@@ -30,6 +30,28 @@ import org.junit.jupiter.api.io.TempDir;
 class RaposzaSettingsTest {
 
     @Test
+    void a_fixture_store_moves_when_the_root_cannot_hold_long_names(
+            @TempDir Path dirTmp) throws IOException {
+        Properties props = new Properties();
+        props.setProperty(RaposzaSettings.STR_KEY_DIR_HOME,
+                dirTmp.resolve("home").toString());
+        RaposzaSettings settings = RaposzaSettings.read(write(dirTmp, props));
+
+        assertEquals(dirTmp.resolve("home").resolve("fixtures/aviation"),
+                settings.dirFixtureUsable("aviation", true));
+        assertEquals(Path.of(System.getProperty("java.io.tmpdir"))
+                        .resolve("raposza-fixtures").resolve("aviation")
+                        .toAbsolutePath().normalize(),
+                settings.dirFixtureUsable("aviation", false));
+
+        // THE ANCESTOR IS PROBED, so a store that does not exist yet still
+        // answers for the filesystem it would be created on.
+        assertTrue(RaposzaSettings.flagLongNames(dirTmp));
+        assertTrue(RaposzaSettings.flagLongNames(dirTmp.resolve("nothing/yet")));
+    }
+
+
+    @Test
     void every_directory_hangs_under_the_one_setting() {
         RaposzaSettings settings = RaposzaSettings.ofDefaults();
         assertEquals(RaposzaSettings.dirHomeDefault(), settings.dirHome());
@@ -165,12 +187,12 @@ class RaposzaSettingsTest {
     void the_first_port_is_capped_where_the_block_would_leave_its_thousand() {
         RaposzaSettings settings = RaposzaSettings.ofDefaults();
         new RaposzaSettings(settings.dirHome(), settings.nPortMint(), settings.nPortDiscovery(),
-                settings.strLine(), settings.strLauncher(), 30957, settings.nPortPostgres(),
+                settings.strLine(), settings.strLauncher(), 30757, settings.nPortPostgres(),
                 settings.nSecondsReady());
         assertThrows(IllegalArgumentException.class,
                 () -> new RaposzaSettings(settings.dirHome(), settings.nPortMint(),
                         settings.nPortDiscovery(), settings.strLine(), settings.strLauncher(),
-                        30958, settings.nPortPostgres(), settings.nSecondsReady()));
+                        30758, settings.nPortPostgres(), settings.nSecondsReady()));
     }
 
 
@@ -298,7 +320,8 @@ class RaposzaSettingsTest {
     /**
      * THE WEB UI BLOCK STAYS IN 31xxx. A file from before the classes carries
      * nothing for it; one naming the bundle's own 22060-era numbers, or a first
-     * port that would push app-user past 31999, reads as the default.
+     * port that would push the twenty-third participant past 31999, reads as
+     * the default.
      */
     @Test
     void a_web_ui_first_port_outside_its_class_is_the_default(@TempDir Path dirTmp)
@@ -311,16 +334,16 @@ class RaposzaSettingsTest {
         props.setProperty(RaposzaSettings.STR_KEY_PORT_UI_FIRST, "22060");
         assertEquals(RaposzaSettings.N_PORT_UI_FIRST_DEFAULT,
                 RaposzaSettings.read(write(dirTmp, props)).nPortUiFirst());
-        props.setProperty(RaposzaSettings.STR_KEY_PORT_UI_FIRST, "31980");
+        props.setProperty(RaposzaSettings.STR_KEY_PORT_UI_FIRST, "31780");
         assertEquals(RaposzaSettings.N_PORT_UI_FIRST_DEFAULT,
                 RaposzaSettings.read(write(dirTmp, props)).nPortUiFirst());
-        props.setProperty(RaposzaSettings.STR_KEY_PORT_UI_FIRST, "31979");
-        assertEquals(31979, RaposzaSettings.read(write(dirTmp, props)).nPortUiFirst());
+        props.setProperty(RaposzaSettings.STR_KEY_PORT_UI_FIRST, "31779");
+        assertEquals(31779, RaposzaSettings.read(write(dirTmp, props)).nPortUiFirst());
 
         RaposzaSettings settings = RaposzaSettings.ofDefaults();
-        assertThrows(IllegalArgumentException.class, () -> withUiFirst(settings, 31980));
+        assertThrows(IllegalArgumentException.class, () -> withUiFirst(settings, 31780));
         assertThrows(IllegalArgumentException.class, () -> withUiFirst(settings, 30010));
-        assertEquals(31979, withUiFirst(settings, 31979).nPortUiFirst());
+        assertEquals(31779, withUiFirst(settings, 31779).nPortUiFirst());
     }
 
 

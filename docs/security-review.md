@@ -7,11 +7,46 @@ code, from a static reading of this tree on 2026-09-25, read again on
 2026-09-26 against the tree released as 0.4.0, on 2026-09-27 for 0.4.1, on
 2026-10-05 for 0.5.0, on 2026-10-06 for 0.5.0 with Raposza OIDC 0.5.1, and on
 2026-10-14 for 0.6.0, on 2026-10-14 for 0.6.1, on 2026-10-26 for 0.6.2, and
-on 2026-10-31 for 0.6.3.
+on 2026-10-31 for 0.6.3, on 2026-11-17 for 0.6.4 and on 2026-12-05 for
+0.7.0.
 Nothing in it was
 established by a third party, and no third party has signed anything about it.
 When an external audit exists it will be published beside this document,
 unedited.
+
+**Reviewed 2026-12-05 for 0.7.0.** 0.6.4 was not released; 0.7.0 carries what
+was reviewed for it and the changes since, which were read against the tree,
+and `SECURITY.md` with them; Raposza OIDC stays at 0.5.1. **THREE STATEMENTS
+WERE STALE and are corrected:** the opening paragraph and section 3 said
+LocalNetND is three participants, and section 3 gave its web UIs three ports;
+the participants are the bundle's three or a list the user chooses, at most
+23, and both port blocks are numbered for 23. **ADDED:** the configuration
+the Sandbox writes for a participant the Splice bundle does not ship, in
+section 4; the onboarding secret such a participant offers the SV, derived
+from its name, and the SV's list of expected onboardings assigned again for
+the topology, in section 5; the stack traces a log pane leaves out, in
+section 6. The topology dialog holds a participant's name to a letter
+followed by lower-case letters, digits and hyphens, at most 20 characters,
+before it becomes a configuration key, a database name or a host name.
+**CHANGED in how a release is built:** the release workflow runs Maven 3.9.16,
+checked against Apache's SHA-512, where it ran 3.8.7 - sections 9 and 10; and
+the aggregator `pom.xml` forces plexus-utils 4.0.3 into maven-clean-plugin,
+maven-install-plugin and maven-deploy-plugin and jsoup 1.23.2 into
+maven-site-plugin, as `platform/pom.xml` did. The rest stands as reviewed for
+0.6.4.
+
+**Reviewed 2026-11-17 for 0.6.4.** The changes since 0.6.3 were read against
+the tree, and `SECURITY.md` with them; Raposza OIDC stays at 0.5.1.
+**CHANGED:** the debug log and the terminal now carry this machine's
+identifiers replaced - `LogScrub`, `LogTee`, `DebugLog` - so section 4,
+section 6 and L-18, which said the log was unfiltered and its environment
+variables verbatim, now say what is replaced and, in the same breath, that no
+credential is. **ADDED:** the first-start check runs the `java` on `PATH` to
+report which JDK it is - section 1. **ONE STATEMENT WAS WRONG AND IS
+CORRECTED THROUGHOUT:** a commercial Oracle JDK and GraalVM do not run Canton
+3.x - his measurement of 2026-11-17, after a 3.5.14 report that day - where
+`FIRST_INSTALL.md`, `README.md`, `README_LONG_TIME.md`, `BUILD_AND_INSTALL.md`
+and `tools_skill.md` had named 3.6.4 and later.
 
 **Reviewed 2026-10-31 for 0.6.3.** The changes since 0.6.2 were read against
 the tree, and `SECURITY.md` with them; Raposza OIDC stays at 0.5.1. **ADDED:**
@@ -123,7 +158,8 @@ the reporting channel.
 
 **What Raposza is, in one paragraph.** Two desktop applications and the
 libraries under them. **Raposza Sandbox** starts a local Canton stack - a
-single participant, or LocalNetND, a Splice network of three participants run
+single participant, or LocalNetND, a Splice network of three participants or of a list the user
+chooses, run
 natively - as ordinary processes of the user, on an embedded PostgreSQL, with an
 identity provider beside it, and publishes how to reach all of it. **Raposza
 Workbench** is a client: it connects to a participant over the Ledger API,
@@ -175,6 +211,14 @@ started for this one. The banner says which version the jar claims to be; it
 does not establish what the jar is, and no digest is checked. Anything that
 can write the DPM cache or the settings file chooses code that runs as scribe,
 and runs at that check - L-16.
+
+**The `java` on `PATH` is run once to ask what it is.** The first-start check
+starts it as `java -XshowSettings:properties -version`, with its output to a
+temporary file it deletes, gives it 10 s and then kills it, and reads
+`java.version`, `java.vendor`, `java.vm.name` and `java.runtime.name` from the
+answer (`MachineCheck.jdkOf`). It is the JVM that will run Canton, which is
+not the one running the window. The check reports what it read and refuses
+nothing.
 
 **Windows.** `dpm` and `daml` are `.cmd` files there and the SDK installer is
 `install.bat`, and the JDK starts those through `cmd.exe`, which parses its
@@ -287,8 +331,8 @@ is a setting.
 | Canton 2.x domain, public and admin | 6867, 6868 | not set here; Canton's default | none configured here |
 | 2.x JSON API | 6864 | not set here; the JSON API's default was NOT established | `--allow-insecure-tokens` |
 | scribe health endpoint (PQS on) | the stack's highest port plus one | not set here; scribe's default was NOT established | not established |
-| LocalNetND: three participants, two sequencers, two mediators, three validator apps, scan, the SV app | 30010 upwards, stride 10 | not set here; the Splice bundle's configuration applies and was NOT established | HS256 over `unsafe` by default; JWKS against Raposza OIDC from the window |
-| LocalNetND web UIs and their reverse proxy | 31000, 31010, 31020 | `127.0.0.1` - `LocalNetRunner.STR_HOST` | none at the proxy; the UIs sign in against the configured provider |
+| LocalNetND: the participants of the topology - the bundle's three, or the list chosen under **Advanced**, at most 23 - each with a validator app; a sequencer and a mediator, and a second pair only when `app-provider` is in the list; scan, the SV app | 30010 upwards: ten ports a participant, up to 30239; the shared nodes 30240-30251 | not set here; the Splice bundle's configuration applies and was NOT established | HS256 over `unsafe` by default; JWKS against Raposza OIDC from the window |
+| LocalNetND web UIs and their reverse proxy | 31000 upwards, one port a participant, ten apart, at most 31220 | `127.0.0.1` - `LocalNetRunner.STR_HOST` | none at the proxy; the UIs sign in against the configured provider |
 
 **The page server is a forward, not a gate.** It serves the files under
 `~/.raposza/rawars`, refusing a path that leaves a site's directory and any
@@ -357,7 +401,7 @@ The state root is `~/.raposza`, or `%APPDATA%\raposza` on Windows
 | `packages/` | cached Daml-LF packages | umask; temporary file then atomic move |
 | `localnet/pgshim/` (Windows) | the data source classes put first on LocalNetND's classpaths - section 1 | umask; rewritten before each start |
 | `install/` | the DPM archive the window downloads and the trees it and a chosen archive are unpacked into; nothing removes them | umask |
-| `logs/sandbox-<UTC stamp>-<pid>.log` | the debug log, one per window - section 6; the newest ten are kept and older ones deleted when a window opens | umask, the directory too |
+| `logs/sandbox-<UTC stamp>-<pid>.log` | the debug log, one per window - section 6; this machine's identifiers are replaced in it and no credential is; the newest ten are kept and older ones deleted when a window opens | umask, the directory too |
 
 The embedded PostgreSQL's binaries are unpacked into `java.io.tmpdir`, or,
 when that fails, into `raposza-tmp` beside the Sandbox jar (`SandboxPostgres`).
@@ -366,7 +410,9 @@ when that fails, into `raposza-tmp` beside the Sandbox jar (`SandboxPostgres`).
 Splice directory does, when it is set - and, by default, LocalNetND's run
 directory `~/.splice/native-localnet`, which does not move with that setting:
 its PostgreSQL cluster, the staged
-configuration - which carries `secret = "unsafe"` - per-process logs,
+configuration - which carries `secret = "unsafe"`, and for each participant
+the bundle does not ship the `app.conf` and `app-auth.conf` the Sandbox
+writes for it (`LocalNetStager`) - per-process logs,
 `web.log` rotated at 10 MB, and while it runs `localnet.properties`, which
 carries the database password, the HS256 secret and a signed token with no
 expiry.
@@ -398,6 +444,14 @@ authentication, so the password is not checked.
 **Shared secrets.** The Sandbox's HMAC default is
 `raposza-sandbox-unsafe-shared-secret`, held in clear in the profile
 (`AuthSettings`). LocalNetND's is `unsafe` (`LocalNetToken`).
+
+**LocalNetND's onboarding secrets.** A validator onboards at the SV with a
+secret the SV expects. The bundle's own participants take theirs from the
+bundle's environment files; a participant added under **Advanced** gets
+`<name>-validator-onboarding-secret`, which anyone can derive from its name,
+and the Sandbox assigns the SV's list of expected onboardings again, one
+secret per participant of the topology other than the SV (`LocalNetStager`).
+It is a test value like every other credential here.
 
 **The Ledger API's authentication.**
 
@@ -473,17 +527,34 @@ OIDC's command line, which carries its admin password, is not logged.
 **The debug log - all of it in one file, made to be sent.** Every window
 writes `logs/sandbox-<UTC stamp>-<pid>.log` under the state root (`DebugLog`,
 `LogTee`, `LogPane.useDebugLog`). It receives every line the console and every
-log pane receive, unfiltered and untrimmed, so everything this section says
-reaches a log reaches that file too: LocalNetND's database password, its HS256
-secret and its token with no expiry, the identity provider's admin user and
-password as its log pane states them at start, and every command line as
-logged. Its header adds the Sandbox's command line, the JVM's arguments, the
-settings file verbatim, and the environment variables `JAVA_HOME`,
-`JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `DPM_HOME`, `DAML_HOME`, `APPDATA`,
-`LOCALAPPDATA`, `TMP`, `TEMP`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` and
-`PATH`, verbatim: a proxy URL or a JVM option carrying a password is written as
-it is. The file is what a developer is asked to attach to a report, and
-whoever receives it receives all of the above - L-18.
+log pane receive, untrimmed, so everything this section says reaches a log
+reaches that file too: LocalNetND's database password, its HS256 secret and
+its token with no expiry, the identity provider's admin user and password as
+its log pane states them at start, and every command line as logged. Its
+header adds the Sandbox's command line, the JVM's arguments, the settings file
+and the environment variables `JAVA_HOME`, `JAVA_TOOL_OPTIONS`,
+`_JAVA_OPTIONS`, `DPM_HOME`, `DAML_HOME`, `APPDATA`, `LOCALAPPDATA`, `TMP`,
+`TEMP`, `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` and `PATH`. The file is what a
+developer is asked to attach to a report, and whoever receives it receives all
+of that - L-18.
+
+**One kind of line is left out of a pane, and so out of that file**
+(`LogTrace`): the stack trace under a Canton or Splice log entry below WARN -
+a retry those processes report at INFO with the whole throwable beneath it.
+The entry's own line stays, and a trace under WARN or ERROR stays. It is a
+filter on what a pane shows and it redacts nothing; the processes' own log
+files in the run directory keep every line.
+
+**ONE CLASS OF CONTENT IS REPLACED, AND IT IS NOT THE CREDENTIALS**
+(`LogScrub`). The account name, the home directory, the computer name and the
+Windows domain become `[username]`, `[home]`, `[host]` and `[domain]`, and a
+JWT or other bearer credential becomes `[token]`. It applies to the file and
+to the terminal both: `LogTee` scrubs each line before it is written, which is
+also why console output is now whole lines. Everything else goes in as it is -
+a proxy URL or a JVM option carrying a password verbatim, and every credential
+named above that is not a bearer token. The header line `scrubbed` says so in
+the file itself. The replacement is of identity, not of secrets, and it is not
+a control this document claims anything further for.
 
 **On the process list.** A command-line argument is readable by any account
 that can list processes: scribe's token, client secret and database password,
@@ -651,11 +722,13 @@ which fixes CVE-2026-71497 (fixed in 1.23.1) and CVE-2026-75140 (fixed in
 
 **5. Plugins listed and not run by the build - and one the release workflow
 runs.** The list also holds plugins that are named and not executed: the
-versions Maven 3.8.7's own super-POM binds for maven-antrun-plugin 1.3,
-maven-assembly-plugin 2.2-beta-5, maven-dependency-plugin 2.8 and
-maven-release-plugin 2.5.3, with advisories in their old dependencies
-(commons-collections 3.2.1, commons-beanutils 1.7.0, plexus-utils 1.5.6 to
-3.0.15, Velocity 1.5, JSch, Ant 1.7.1, Groovy 1.7.6, JDOM 1.1 and others).
+versions Maven 3.9.16's own super-POM binds for maven-antrun-plugin 3.1.0,
+maven-assembly-plugin 3.7.1, maven-dependency-plugin 3.7.0 and
+maven-release-plugin 3.0.1, with advisories in their dependencies
+(commons-beanutils 1.7.0, commons-lang 2.4, dom4j 1.1, Velocity 1.7, MINA SSHD
+2.7.0, JGit 5.13.1, EdDSA 0.3.0, snappy 0.4, plexus-utils 3.4.1 to 4.0.1 and
+others). Releases built before the workflow moved to Maven 3.9.16 used Maven
+3.8.7, whose super-POM binds older versions of the same four plugins.
 That is a statement about `build.sh`, `test.sh` and the release workflow
 only: a goal invoked by hand - `mvn site`, `mvn dependency:tree` on the
 aggregator - runs that plugin with what it brings. **maven-help-plugin 3.5.1
@@ -678,7 +751,7 @@ pom version, runs `test.sh`, and attaches `sandbox-<version>-app.jar`,
 `workbench-<version>-app.jar` and `SHA256SUMS` to the Release. The workflow
 holds `contents: write` and the run's own token, nothing else. It names
 `actions/checkout` and `actions/setup-java` by commit, not by tag, so a tag
-moved by their owners does not move what runs; and it runs Maven 3.8.7
+moved by their owners does not move what runs; and it runs Maven 3.9.16
 downloaded from `archive.apache.org`, checked against Apache's SHA-512 before
 use - a mismatch stops the release.
 
@@ -757,8 +830,9 @@ owed.
   section 9.
 * **L-18 The debug log gathers every log line into one file meant to be
   sent** - the test credentials, LocalNetND's token with no expiry, the
-  settings file and the proxy and JVM environment variables verbatim, written
-  with the umask's permissions - section 6. Read it before sending it.
+  settings file and the proxy and JVM environment variables, written with the
+  umask's permissions - section 6. This machine's identifiers are replaced in
+  it; its credentials are not. Read it before sending it.
 
 
 ## 12 - The trust boundary, stated plainly
@@ -808,3 +882,44 @@ not point it at a credential you would mind publishing.
 * **No scanner output exists** - no static analysis, no secret scan of the
   build output.
 * **No third party** has reviewed any of it.
+
+
+## 14 - Business continuity
+
+The question an adopting organisation asks last: **how hard is it to carry on
+if the supplier disappears?** It is answered from this tree, so each statement
+below can be checked in it. Nobody outside the project has yet been given the
+tree alone and asked to build, test, fix and extend it; until that is done,
+this section is a reading of the tree, not the result of a trial.
+
+* **Licence.** Apache-2.0 - `LICENSE`, `NOTICE`, and an
+  `SPDX-License-Identifier` line in the source files. There is no contributor
+  licence agreement and no other agreement; nothing in the licence or in the
+  tree constrains a fork.
+* **Building without the supplier.** Every dependency and every plugin
+  resolves from Maven Central, the two Raposza artefacts this tree consumes
+  included - Raposza OIDC and the Raposza design package. A repository
+  declared in a POM fails the build at `validate`: the enforcer rule
+  `requireNoRepositories` runs in every module. Nothing in this tree calls an
+  address of the supplier's at run time.
+* **The suite as a specification.** `./test.sh` builds and tests every module
+  headless, with nothing installed but a JDK and Maven, and fails a module
+  whose tests executed nothing. The suites that need an installed Canton are
+  switched on by an environment variable, and the script says when they did
+  not run.
+* **Structure.** `docs/architecture.md` describes the modules and the rules
+  between them, and those rules are build failures rather than conventions -
+  maven-enforcer, as that document says. The vendor's download addresses are
+  named constants, `DpmBootstrap.STR_URL_LATEST` and
+  `SdkCatalogue.STR_URL_RELEASE`, so a moved host is a change in one place.
+* **Conventions.** The naming and formatting rules are written down -
+  `docs/architecture.md` section 13 and `AGENTS.md` - so a successor can keep
+  them rather than mistake them for noise.
+* **What a successor does not get.** The project keeps a private record of its
+  design decisions, the alternatives it rejected and the measurements behind
+  them. The reasons are carried in the code comments where a decision is
+  applied; the record itself is not published.
+* **What the tree depends on that the supplier does not control.** Canton, the
+  Daml SDK, DPM, scribe and the Splice bundle are Digital Asset's and are
+  obtained from Digital Asset - section 2. A change to how Digital Asset
+  distributes them is a change to the addresses above.

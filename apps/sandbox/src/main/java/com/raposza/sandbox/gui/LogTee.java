@@ -14,6 +14,19 @@ import java.util.function.Consumer;
  * Standard output and standard error, duplicated into the window without being
  * taken away from the terminal.
  *
+ * <h2>The terminal gets the scrubbed line too - his instruction, 2026-11-17</h2>
+ *
+ * The file is not the only thing a user sends: the report of 2026-11-17 was a
+ * paste of the TERMINAL, and it carried his account name in every path.
+ * {@link LogScrub} runs here as well, so what a user copies out of a console
+ * window says `[username]` exactly as the file does.
+ *
+ * THE PRICE IS THAT THE TERMINAL IS NOW WHOLE LINES. A name cannot be found in
+ * a byte, so a line is held until its terminator and written then - which is
+ * what the window has always seen and what the debug log has always held.
+ * Output written with no terminator at all appears when the stream is closed,
+ * and the two streams interleave by line rather than by byte.
+ *
  * The stack's own diagnosis does not come through the service's line consumer.
  * `SandboxStack` logs through slf4j and the launcher jar binds slf4j-simple,
  * which writes to standard error; Canton's log problems and the tail of its
@@ -95,7 +108,8 @@ public final class LogTee {
 
     /**
      * @param origin the stream to keep writing to
-     * @return a stream that writes to origin and to {@link #accept}
+     * @return a stream that writes the scrubbed line to origin and to
+     *         {@link #accept}
      */
     private static PrintStream tee(PrintStream origin) {
         OutputStream both = new OutputStream() {
@@ -105,23 +119,46 @@ public final class LogTee {
 
             @Override
             public void write(int nByte) {
-                origin.write(nByte);
                 if (nByte == '\n') {
-                    // Decoded as a whole line rather than byte by byte: a
-                    // multi-byte character split across two write() calls
-                    // would otherwise reach the pane as two question marks.
-                    accept(bufLine.toString(StandardCharsets.UTF_8));
-                    bufLine.reset();
+                    emit();
+                    return;
                 }
-                else if (nByte != '\r') {
+                if (nByte != '\r')
                     bufLine.write(nByte);
-                }
             }
 
 
             @Override
             public void flush() {
                 origin.flush();
+            }
+
+
+            @Override
+            public void close() {
+                // WHAT WAS WRITTEN WITHOUT A TERMINATOR still belongs on the
+                // terminal. Nothing in the window closes these streams; this
+                // is for a caller that does.
+                if (bufLine.size() > 0)
+                    emit();
+                origin.flush();
+            }
+
+
+            private void emit() {
+                // DECODED AND SCRUBBED AS A WHOLE LINE, never byte by byte: a
+                // multi-byte character split across two write() calls would
+                // reach the pane as two question marks, and an account name
+                // split across two of them would reach the terminal whole.
+                //
+                // `accept` scrubs again, in DebugLog.line, which is the safety
+                // net for every producer that does not come through here. A
+                // marker holds no identifier, so the second pass changes
+                // nothing.
+                String strLine = LogScrub.strScrub(bufLine.toString(StandardCharsets.UTF_8));
+                bufLine.reset();
+                origin.println(strLine);
+                accept(strLine);
             }
         };
         return new PrintStream(both, true, StandardCharsets.UTF_8);

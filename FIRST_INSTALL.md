@@ -10,7 +10,7 @@ From a clean machine to a running Sandbox and Workbench. You install Java and do
 | Java | 21 or newer |
 | Daml SDK | 3.6.3 |
 | Splice | 0.9.4 |
-| Raposza | 0.6.3 |
+| Raposza | 0.7.0 |
 
 Linux commands run in a shell; Windows commands run in PowerShell. Nothing asks for administrator rights, on either platform.
 
@@ -22,7 +22,16 @@ If your network blocks downloads, fetch the files by hand and install them from 
 
 ## 1. Verify Java
 
-Java 21 or newer must be installed and available on `PATH`. If it is not, download it from [oracle.com/java/technologies/downloads](https://www.oracle.com/java/technologies/downloads/).
+Java 21 or newer must be installed and available on `PATH`, and it must be
+an OpenJDK build. [Eclipse Temurin](https://adoptium.net/) is the build
+Digital Asset runs Canton on in its own images. Oracle's own OpenJDK build,
+from <https://jdk.java.net/>, is an OpenJDK build and works.
+
+**A commercial Oracle JDK does not work, and neither does GraalVM.** On a
+commercial Oracle JDK, Canton 3.x fails every transaction with `JCE cannot
+authenticate the provider BC`: it requires a cryptography provider to be
+signed, and the Canton jar is not signed. The window starts and the ledger
+comes up; the first command fails. GraalVM does not run Canton 3.x either.
 
 Linux and Windows:
 
@@ -34,7 +43,7 @@ java -version
 
 ## 2. Download Raposza
 
-Download 3 files: `sandbox-0.6.3-app.jar`, `workbench-0.6.3-app.jar` and `SHA256SUMS` from the [Raposza 0.6.3 release](https://github.com/raposza/tools/releases/tag/v0.6.3) into your Downloads folder.
+Download 3 files: `sandbox-0.7.0-app.jar`, `workbench-0.7.0-app.jar` and `SHA256SUMS` from the [Raposza 0.7.0 release](https://github.com/raposza/tools/releases/tag/v0.7.0) into your Downloads folder.
 
 On Windows, Edge warns about each jar: choose **Keep file**.
 
@@ -64,14 +73,14 @@ Linux:
 
 ```
 cd ~/Downloads
-java -jar sandbox-0.6.3-app.jar
+java -jar sandbox-0.7.0-app.jar
 ```
 
 Windows - PowerShell:
 
 ```
 cd $env:USERPROFILE\Downloads
-java -jar sandbox-0.6.3-app.jar
+java -jar sandbox-0.7.0-app.jar
 ```
 
 1. Choose **Single participant**.
@@ -99,14 +108,14 @@ Linux:
 
 ```
 cd ~/Downloads
-java -jar workbench-0.6.3-app.jar
+java -jar workbench-0.7.0-app.jar
 ```
 
 Windows - PowerShell:
 
 ```
 cd $env:USERPROFILE\Downloads
-java -jar workbench-0.6.3-app.jar
+java -jar workbench-0.7.0-app.jar
 ```
 
 1. Choose **a local Sandbox**, leave the default port and press **OK**. It takes a few seconds for the data to load.
@@ -141,14 +150,14 @@ Linux:
 
 ```
 cd ~/Downloads
-java -jar workbench-0.6.3-app.jar
+java -jar workbench-0.7.0-app.jar
 ```
 
 Windows - PowerShell:
 
 ```
 cd $env:USERPROFILE\Downloads
-java -jar workbench-0.6.3-app.jar
+java -jar workbench-0.7.0-app.jar
 ```
 
 Connect as in step 4. It opens one tab per participant, `app-provider`, `app-user` and `sv`, and each tab shows what that participant sees.

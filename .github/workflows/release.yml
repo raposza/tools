@@ -30,14 +30,15 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      # THE MAVEN THE WORKSTATION RUNS, not whichever one the runner image
-      # carries. The SHA-512 is Apache's, published beside the download, and
-      # it matched the bytes Maven Central serves for the same distribution on
-      # 2026-10-05. A mismatch stops the release here.
-      - name: Maven 3.8.7, checked against its SHA-512
+      # ONE PINNED MAVEN, not whichever one the runner image carries: the
+      # release the project's dependency review is resolved with, because
+      # Maven itself binds plugin versions and they differ between its
+      # releases. The SHA-512 is Apache's, published beside the download, read
+      # 2026-11-26. A mismatch stops the release here.
+      - name: Maven 3.9.16, checked against its SHA-512
         env:
-          MVN_VER: 3.8.7
-          MVN_SHA512: 21c2be0a180a326353e8f6d12289f74bc7cd53080305f05358936f3a1b6dd4d91203f4cc799e81761cf5c53c5bbe9dcc13bdb27ec8f57ecf21b2f9ceec3c8d27
+          MVN_VER: 3.9.16
+          MVN_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
         run: |
           f="$RUNNER_TEMP/apache-maven-$MVN_VER-bin.tar.gz"
           curl -fsSL -o "$f" "https://archive.apache.org/dist/maven/maven-3/$MVN_VER/binaries/apache-maven-$MVN_VER-bin.tar.gz"

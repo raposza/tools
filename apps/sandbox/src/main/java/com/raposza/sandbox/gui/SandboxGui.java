@@ -109,15 +109,15 @@ public final class SandboxGui {
             catch (RuntimeException ex) {
                 // The stock look and feel is not a reason to refuse to start.
             }
-            String strTopology = TopologyDialog.strChoose(null);
-            if (strTopology == null) {
+            TopologyDialog.Choice choice = TopologyDialog.choose(null);
+            if (choice == null) {
                 // CLOSED IS A REFUSAL, not a default. There is no topology to
                 // fall back to: the two build different windows.
                 System.exit(0);
                 return;
             }
             try {
-                SandboxWindow.open(optionsForm, strTopology);
+                SandboxWindow.open(optionsForm, choice.strTopology(), choice.lstRole());
             }
             catch (RuntimeException ex) {
                 Modals.error(null, Failures.strWhy(ex));

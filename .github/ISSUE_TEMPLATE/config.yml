@@ -1,8 +1,7 @@
 # Copyright (c) 2026 bentzn
 # SPDX-License-Identifier: Apache-2.0
 # Author Claude/bentzn
+# Updated 2026-12-01 - no contact link: GitHub's own "Report a security
+# vulnerability" entry opens SECURITY.md, and a second entry here duplicated
+# it - tech-23
 blank_issues_enabled: false
-contact_links:
-  - name: Security vulnerability
-    url: https://github.com/raposza/tools/blob/main/SECURITY.md
-    about: Do not open a public issue. Write to info@raposza.com as SECURITY.md describes.

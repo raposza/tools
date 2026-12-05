@@ -2,6 +2,60 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Changelog
 
+## 0.7.0 - 2026-12-05
+
+* **The release is built with Maven 3.9.16.** `.github/workflows/release.yml`
+  pinned Maven 3.8.7; it now pins 3.9.16 by its SHA-512, the Maven the
+  project's dependency review is resolved with. Maven itself binds plugin
+  versions and they differ between its releases, so the two have to be the
+  same. `docs/security-review.md` section 10.
+* **LocalNetND can run with the participants you choose.** The topology
+  question has **Advanced**: the list starts with the SV, the app provider and
+  the app user; **+** adds a participant with its own validator and databases,
+  as if another organization had joined the network, and **-** removes one.
+  The SV stays. Up to 23 participants. **OK** starts the Sandbox on that list
+  and **Cancel** goes back to the question. A participant added this way has
+  no wallet UI yet, and the Pharma test data is offered on the standard three
+  only.
+* **LocalNetND's ports moved.** The port block is numbered for 23
+  participants: ten ports each from the first port, and the shared nodes -
+  the sequencers, the mediators, scan and the SV app - 230 above it, where
+  they were 30 above. The highest first port is now 30757 for the nodes and
+  31779 for the web UIs. A founding snapshot is keyed to the port map, so one
+  taken under the old numbering is not reused.
+* **The log names the participants at every LocalNetND start**, as
+  `Participants: `.
+* **A log pane no longer shows the stack trace of something that is not an
+  error.** Canton and Splice report a retry at INFO with the whole trace
+  beneath it; the pane keeps the line and the one that says what happens
+  next, and leaves the trace out. Under WARN and ERROR the trace stays, and
+  the log files on disk keep everything.
+* **Canton 3.x does not run on a commercial Oracle JDK or on GraalVM.** On
+  either, a node starts and then fails every transaction with `JCE cannot
+  authenticate the provider BC`. Run an OpenJDK build - Eclipse Temurin, or
+  Oracle's own OpenJDK build from <https://jdk.java.net/>. The install
+  documents say so, and the first-start check now names the JDK it found on
+  `PATH` and says plainly when it is not one.
+* **The debug log and the terminal no longer carry your account name.** The
+  account name, the home directory, the computer name and the Windows domain
+  are written as `[username]`, `[home]`, `[host]` and `[domain]`, and anything
+  shaped like a bearer token as `[token]`. Nothing else is removed - the file
+  still holds the test credentials and the environment variables - so read it
+  before you attach it anywhere, `SECURITY.md`.
+* **The Main tab opens with the machine and the JVM**, which is what a report
+  needs first and what nobody thinks to send.
+* **The embedded PostgreSQL gets three minutes to start.** Where the
+  filesystem under the data directory is slow - a redirected profile, a
+  per-session `%TEMP%`, a scanner reading every file it writes - `initdb`
+  alone took nearly the two minutes it used to have, and the Sandbox never
+  started.
+* **The Aviation and Pharma fixtures build on an encrypted home.** Where the
+  fixture root cannot hold long file names, the build moves to a short-named
+  root beside it.
+* **LocalNetND runs Splice 0.10.2.** The host and port overrides follow the
+  shape of the bundle's own configuration, and where a Splice release has no
+  version page the Canton line is read from the bundle's own jar.
+
 ## 0.6.3 - 2026-10-31
 
 * **A first-start check.** The first time the Sandbox runs on a machine - no

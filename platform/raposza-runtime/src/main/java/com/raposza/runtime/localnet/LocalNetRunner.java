@@ -96,7 +96,17 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
      */
     public static final String STR_FILE_STATUS = "localnet.properties";
 
-    private static final String[] ARR_ROLE = { "sv", "app-provider", "app-user" };
+    /**
+     * EVERY PARTICIPANT THIS STACK RUNS, which is the numbering's list and no
+     * longer a constant of this class - his instruction of 2026-11-17,
+     * `todo.md` A-95. The bundle's three are its first three positions; a
+     * blank reserves an index and runs nothing.
+     *
+     * @return the participants, in index order, blanks dropped
+     */
+    private List<String> lstRole() {
+        return ports.lstRoleLive();
+    }
 
     private static final int N_PORT_PG = LocalNetSpec.N_PORT_PG;
 
@@ -128,18 +138,28 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
      */
     private static final String STR_CCCI_OFF = "0s";
 
-    /** Every canton participant, which the bundle names for the roles. */
-    private static final String[] ARR_PARTICIPANT = { "sv", "app-provider", "app-user" };
-
-    /** Every canton node, as the tree it sits under and its name. */
-    private static final String[][] ARR_NODE_TREE = {
-            { "participants", "sv" },
-            { "participants", "app-provider" },
-            { "participants", "app-user" },
-            { "sequencers", "sequencer" },
-            { "sequencers", "app-sequencer" },
-            { "mediators", "mediator" },
-            { "mediators", "app-mediator" } };
+    /**
+     * Every canton node, as the tree it sits under and its name: one
+     * participant per participant this stack runs, and the four synchronizer
+     * nodes the bundle ships whatever the topology is.
+     *
+     * @return tree and name, in start order
+     */
+    private List<String[]> lstNodeTree() {
+        List<String[]> lstOut = new ArrayList<>();
+        for (String strRole : lstRole()) {
+            lstOut.add(new String[] { "participants", strRole });
+        }
+        lstOut.add(new String[] { "sequencers", "sequencer" });
+        lstOut.add(new String[] { "mediators", "mediator" });
+        // THE SECOND PAIR ONLY WHERE THE BUNDLE DEFINES IT - app-provider's
+        // own file, his report of 2026-11-17.
+        if (ports.flagAppSynchronizer()) {
+            lstOut.add(new String[] { "sequencers", "app-sequencer" });
+            lstOut.add(new String[] { "mediators", "app-mediator" });
+        }
+        return lstOut;
+    }
 
     /** Not an exit status. See main. */
     private static final int N_RC_PARKED = -1;
@@ -244,7 +264,8 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
         this.flagUi = flagUi;
         this.ports = portsNew;
         this.auth = authNew;
-        this.stager = new LocalNetStager(this.dirBundle, this.dirRun, authNew);
+        this.stager = new LocalNetStager(this.dirBundle, this.dirRun, authNew,
+                portsNew.lstRole());
     }
 
 
@@ -983,7 +1004,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
         for (Map.Entry<String, Integer> entry : ports.mapPortRequired().entrySet()) {
             System.out.println("  " + entry.getValue() + "  " + entry.getKey());
         }
-        for (String strRole : ARR_ROLE) {
+        for (String strRole : lstRole()) {
             System.out.println("  " + ports.nPortJson(strRole)
                     + "  " + strRole + " json ledger-api");
         }
@@ -994,7 +1015,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
         System.out.println("  jdbc:postgresql://" + STR_HOST + ":"
                 + ports.nPortPostgres() + "/<database>");
         System.out.println("  user postgres   password postgres   (trust auth, any password works)");
-        System.out.println("  databases  " + String.join(", ", LocalNetSpec.lstAllDatabases()));
+        System.out.println("  databases  " + String.join(", ", LocalNetSpec.lstAllDatabases(lstRole())));
 
         Map<String, String> mapToken = mapToken();
 
@@ -1012,7 +1033,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
         System.out.println("--- one call that works");
         System.out.println("  curl -H \"Authorization: Bearer "
                 + mapToken.values().iterator().next() + "\" http://" + STR_HOST + ":"
-                + ports.nPortJson(ARR_ROLE[0])
+                + ports.nPortJson(lstRole().get(0))
                 + "/v2/authenticated-user");
     }
 
@@ -1044,7 +1065,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
      */
     private Map<String, String> mapToken() {
         Map<String, String> mapOut = new LinkedHashMap<>();
-        for (String strRole : ARR_ROLE) {
+        for (String strRole : lstRole()) {
             String strEnvRole = strRole.toUpperCase(Locale.ROOT).replace('-', '_');
             String strSubject = strEnv("AUTH_" + strEnvRole + "_VALIDATOR_USER_NAME",
                     LocalNetToken.STR_SUBJECT_LEDGER);
@@ -1074,7 +1095,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
         for (Map.Entry<String, Integer> entry : ports.mapPortRequired().entrySet()) {
             mapOut.put("port." + entry.getKey(), String.valueOf(entry.getValue()));
         }
-        for (String strRole : ARR_ROLE) {
+        for (String strRole : lstRole()) {
             mapOut.put("port." + strRole + ".json-ledger-api",
                     String.valueOf(ports.nPortJson(strRole)));
         }
@@ -1088,7 +1109,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
                 + "/<database>");
         mapOut.put("db.user", LocalNetSpec.STR_DB_USER);
         mapOut.put("db.password", LocalNetSpec.STR_DB_PASSWORD);
-        mapOut.put("db.names", String.join(", ", LocalNetSpec.lstAllDatabases()));
+        mapOut.put("db.names", String.join(", ", LocalNetSpec.lstAllDatabases(lstRole())));
         mapOut.put("jwt.auth", auth.describe());
         if (auth.isJwks())
             mapOut.put("jwt.jwks", auth.strUrlJwks());
@@ -1224,7 +1245,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
      */
     private Map<String, String> mapLogin() {
         Map<String, String> mapLogin = new LinkedHashMap<>();
-        for (String strRole : ARR_ROLE) {
+        for (String strRole : lstRole()) {
             String strEnvRole = strRole.toUpperCase(Locale.ROOT).replace('-', '_');
             mapLogin.put(strRole,
                     strEnv("AUTH_" + strEnvRole + "_WALLET_ADMIN_USER_NAME", strRole));
@@ -1239,7 +1260,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
      */
     private Map<String, String> mapAudience() {
         Map<String, String> mapAudience = new LinkedHashMap<>();
-        for (String strRole : ARR_ROLE) {
+        for (String strRole : lstRole()) {
             String strEnvRole = strRole.toUpperCase(Locale.ROOT).replace('-', '_');
             mapAudience.put(strRole,
                     strEnv("AUTH_" + strEnvRole + "_AUDIENCE", LocalNetToken.STR_AUDIENCE));
@@ -1260,7 +1281,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
 
     private void startPostgres() {
         SandboxPostgres postgresNew = new SandboxPostgres(ports.nPortPostgres(),
-                Duration.ofMinutes(2), dirPgData(),
+                SandboxPostgres.TIMEOUT_START_DEFAULT, dirPgData(),
                 Map.of("max_connections", STR_MAX_CONNECTIONS));
         // ASSIGNED BEFORE IT STARTS, under the monitor close() holds - see
         // requireOpen. A close() that lands during the start below finds it
@@ -1273,7 +1294,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
         postgresNew.start();
         component(STR_COMP_POSTGRES, "listening on " + postgresNew.host()
                 + ":" + postgresNew.port());
-        for (String strDb : LocalNetSpec.lstAllDatabases()) {
+        for (String strDb : LocalNetSpec.lstAllDatabases(lstRole())) {
             postgresNew.ensureDatabase(strDb);
         }
         out("PostgreSQL ready");
@@ -1428,7 +1449,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
         // measured 2026-08-26.
         mapConf.put("_storage.config.properties.portNumber",
                 String.valueOf(ports.nPortPostgres()));
-        mapConf.putAll(LocalNetSpec.mapDatabases(strNamespace));
+        mapConf.putAll(LocalNetSpec.mapDatabases(strNamespace, lstRole()));
         // WINDOWS ONLY, BOTH AS LOCALNETND CAME UP ON WINDOWS WITH THEM -
         // `todo.md` W-14, D-602 to D-607. ONE KEY for the data source: every
         // node and both reference driver stores substitute `_storage`, in
@@ -1437,13 +1458,37 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
             mapConf.put("_storage.config.dataSourceClass", strDataSourceClass);
         if (STR_NS_CANTON.equals(strNamespace) && SpliceLaunch.flagWindows())
             mapConf.putAll(mapNoConnectionCheck());
+        boolean flagAdminClientConfig = flagAdminClientConfig();
         if (STR_NS_SPLICE.equals(strNamespace))
-            mapConf.putAll(LocalNetSpec.mapHostOverrides(STR_HOST));
+            mapConf.putAll(LocalNetSpec.mapHostOverrides(STR_HOST,
+                    flagAdminClientConfig));
         // AFTER the host overrides, so the sequencer's advertised url -
         // which both maps carry - is this numbering's and not the
         // bundle's.
-        mapConf.putAll(ports.mapOverride(strNamespace, STR_HOST));
+        mapConf.putAll(ports.mapOverride(strNamespace, STR_HOST,
+                flagAdminClientConfig));
         return mapConf;
+    }
+
+
+    /**
+     * THE BUNDLE IN HAND DECIDES, NOT ITS VERSION NUMBER. A bundle that
+     * cannot be read answers the older shape, which is what every release
+     * before 0.10 carries.
+     *
+     * @return whether this bundle puts the participant client's admin API
+     *         under `client-config`
+     */
+    private boolean flagAdminClientConfig() {
+        Path fileConf = stager.dirLocalnet().resolve("conf")
+                .resolve(STR_NS_SPLICE).resolve("app.conf");
+        try {
+            return LocalNetSpec.flagAdminClientConfig(
+                    Files.readString(fileConf, StandardCharsets.UTF_8));
+        }
+        catch (IOException | RuntimeException ex) {
+            return false;
+        }
     }
 
 
@@ -1464,9 +1509,9 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
      *
      * @return the -C key/value pairs
      */
-    private static Map<String, String> mapNoConnectionCheck() {
+    private Map<String, String> mapNoConnectionCheck() {
         Map<String, String> mapOff = new LinkedHashMap<>();
-        for (String strNode : ARR_PARTICIPANT) {
+        for (String strNode : lstRole()) {
             mapOff.put("canton.participants." + strNode
                     + ".ledger-api.postgres-data-source.client-connection-check-interval",
                     STR_CCCI_OFF);
@@ -1474,7 +1519,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
                     + ".parameters.ledger-api-server.indexer.postgres-data-source"
                     + ".client-connection-check-interval", STR_CCCI_OFF);
         }
-        for (String[] arrNode : ARR_NODE_TREE) {
+        for (String[] arrNode : lstNodeTree()) {
             mapOff.put("canton." + arrNode[0] + "." + arrNode[1]
                     + ".replication.connection-pool.connection"
                     + ".client-connection-check-interval", STR_CCCI_OFF);
@@ -1606,7 +1651,7 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
      */
     private Map<String, String> mapGates() {
         Map<String, String> mapOut = new LinkedHashMap<>();
-        for (String strRole : ARR_ROLE) {
+        for (String strRole : lstRole()) {
             mapOut.put(strRole + " ledger-api", "tcp:" + ports.nPortLedger(strRole));
         }
         mapOut.putAll(ports.mapReadyz(STR_HOST));
@@ -1866,17 +1911,17 @@ public final class LocalNetRunner implements AutoCloseable, StackService_i {
 
 
     /**
-     * THREE, AND THEY ARE KNOWN BEFORE A START, which is where this differs
-     * from the Sandbox: the ports are the bundle's, fixed in `LocalNetSpec`
-     * from `env/common.env`, not something a run decides. A caller that wants
-     * to know whether they ANSWER asks {@link #healthOf} or the status file.
+     * KNOWN BEFORE A START, which is where this differs from the Sandbox: the
+     * ports come from the numbering this runner was built with, not from
+     * something a run decides. A caller that wants to know whether they
+     * ANSWER asks {@link #healthOf} or the status file.
      *
-     * @return the sv, app-provider and app-user participants
+     * @return every participant this stack runs
      */
     @Override
     public List<StackNode> lstNode() {
         List<StackNode> lstOut = new ArrayList<>();
-        for (String strRole : ARR_ROLE) {
+        for (String strRole : lstRole()) {
             lstOut.add(new StackNode(strRole, STR_HOST, ports.nPortLedger(strRole),
                     ports.nPortAdmin(strRole), ports.nPortJson(strRole)));
         }

@@ -45,8 +45,9 @@ import java.util.concurrent.TimeUnit;
  * tagged with where it came from: `console` for standard output and standard
  * error, which carries slf4j, every process the window starts and every
  * uncaught exception, the event thread's included; and every log pane by its
- * tab name. Nothing is filtered and nothing is trimmed - the panes drop their
- * oldest half at 32 MB, this file does not.
+ * tab name. The identifiers of the machine it ran on are replaced -
+ * {@link LogScrub} - and nothing else is filtered and nothing is trimmed: the
+ * panes drop their oldest half at 32 MB, this file does not.
  *
  * <h2>Where</h2>
  *
@@ -184,12 +185,17 @@ public final class DebugLog {
     /**
      * Safe from any thread, and never blocks on the disk.
      *
+     * SCRUBBED HERE, which is the one place every line passes through -
+     * {@link LogScrub}. The stamp and the source are composed around the
+     * scrubbed text rather than scrubbed with it, so a machine named
+     * `console` cannot rewrite its own tag.
+     *
      * @param strSource where the line came from - `console` or a pane's tab name
      * @param strLine one line, without its terminator
      */
     public static void line(String strSource, String strLine) {
         String strOut = FMT_STAMP.format(Instant.now()) + " [" + strSource + "] "
-                + (strLine == null ? "" : strLine) + "\n";
+                + LogScrub.strScrub(strLine == null ? "" : strLine) + "\n";
         DebugLog log;
         synchronized (DebugLog.class) {
             log = held;
@@ -319,10 +325,14 @@ public final class DebugLog {
                     .append(strValue == null ? "(unset)" : strValue).append('\n');
         }
         buf.append("settings  ").append(strSettings == null ? "(none)" : strSettings);
-        if (strSettings != null && !strSettings.endsWith("\n"))
+        if (strSettings == null || !strSettings.endsWith("\n"))
             buf.append('\n');
+        buf.append("scrubbed  ").append(LogScrub.STR_NOTICE).append('\n');
         buf.append("----------------------------------------------------------------------\n");
-        return buf.toString();
+        // SCRUBBED AS ONE STRING, the settings file and the jar's path
+        // included - they carry the same profile directory every other line
+        // does.
+        return LogScrub.strScrub(buf.toString());
     }
 
 

@@ -28,6 +28,38 @@ class LocalNetUiTest {
     private static final Map<String, String> MAP_LOGIN = Map.of("sv", "sv",
             "app-provider", "app-provider", "app-user", "app-user");
 
+    /**
+     * ONE SITE PER PARTICIPANT, WHATEVER IT IS CALLED - his report of
+     * 2026-11-17: a stack running sv, app-provider, alice and bob died with
+     * `no such port: app-user.ui`, because this built its sites from a list
+     * of three that the topology no longer carried.
+     */
+    @Test
+    void aTopologyThatIsNotTheStockThreeGetsItsOwnSites() {
+        LocalNetPorts ports = LocalNetPorts.ofRoles(
+                List.of("sv", "app-provider", "alice", "bob"), 30010, 31000, 32101);
+
+        List<LocalNetUi.Site> lstSite = LocalNetUi.lstSite("127.0.0.1", ports,
+                ports.mapPortUi(), Map.of(), Map.of());
+
+        assertEquals(4, lstSite.size());
+        assertEquals("sv", lstSite.get(0).strRole());
+        assertEquals("alice", lstSite.get(2).strRole());
+        assertEquals(31020, lstSite.get(2).nPort());
+        assertEquals("bob", lstSite.get(3).strRole());
+        // THE VALIDATOR PAGES ARE NAMED AFTER THE PARTICIPANT.
+        Set<String> setHost = new HashSet<>();
+        for (LocalNetUi.Vhost vhost : lstSite.get(2).lstVhost()) {
+            setHost.add(vhost.strHost());
+        }
+        assertTrue(setHost.contains("alice.wallet.localhost"), String.valueOf(setHost));
+        assertTrue(setHost.contains("alice.ans.localhost"), String.valueOf(setHost));
+        assertTrue(LocalNetUi.lstHostName(ports.lstRoleLive()).contains("bob.wallet.localhost"));
+        // THE SV HAS NO NAME SERVICE OF ITS OWN.
+        assertFalse(LocalNetUi.lstHostName(ports.lstRoleLive()).contains("sv.ans.localhost"));
+    }
+
+
     @Test
     void everyVhostOnAPortIsDistinct() {
         for (LocalNetUi.Site site : LocalNetUi.lstSite("127.0.0.1", MAP_PORT, MAP_AUDIENCE, MAP_LOGIN)) {

@@ -4,6 +4,7 @@ package com.raposza.sandbox.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -59,9 +61,16 @@ class MachineCheckTest {
     private static MachineCheck.Facts facts(ToolchainRoots roots,
             List<CantonInstallation> lstCanton, Map<String, SpliceCanton.Choice> mapChoice,
             List<MachineCheck.Found> lstFound, Path fileJava) {
+        return facts(roots, lstCanton, mapChoice, lstFound, fileJava, null);
+    }
+
+
+    private static MachineCheck.Facts facts(ToolchainRoots roots,
+            List<CantonInstallation> lstCanton, Map<String, SpliceCanton.Choice> mapChoice,
+            List<MachineCheck.Found> lstFound, Path fileJava, MachineCheck.Jdk jdk) {
         return new MachineCheck.Facts(roots, ToolchainRoots.STR_FROM_DEFAULT,
                 ToolchainRoots.STR_FROM_PATH, lstCanton, DIR.resolve(".splice"),
-                new ArrayList<>(mapChoice.keySet()), mapChoice, lstFound, fileJava);
+                new ArrayList<>(mapChoice.keySet()), mapChoice, lstFound, fileJava, jdk);
     }
 
 
@@ -127,7 +136,8 @@ class MachineCheckTest {
         List<CantonInstallation> lstCanton = List.of(inst("3.6.3", InstallSource.DPM, true));
         Map<String, SpliceCanton.Choice> mapChoice = new LinkedHashMap<>();
         mapChoice.put("0.9.4", SpliceCanton.choose("0.9.4",
-                new SpliceInstallations.Versions("3.6.4", "3.5.2", "3.5.2"), lstCanton));
+                new SpliceInstallations.Versions("3.6.4", "3.5.2", "3.5.2", null),
+                lstCanton));
         MachineCheck.Report report = MachineCheck.reportOf(facts(roots(false, true), lstCanton,
                 mapChoice, List.of(), FILE_JAVA), true);
         assertTrue(report.flagReady());
@@ -141,7 +151,8 @@ class MachineCheckTest {
         List<CantonInstallation> lstCanton = List.of(inst("3.5.12", InstallSource.DPM, true));
         Map<String, SpliceCanton.Choice> mapChoice = new LinkedHashMap<>();
         mapChoice.put("0.9.4", SpliceCanton.choose("0.9.4",
-                new SpliceInstallations.Versions("3.6.4", "3.5.2", "3.5.2"), lstCanton));
+                new SpliceInstallations.Versions("3.6.4", "3.5.2", "3.5.2", null),
+                lstCanton));
         MachineCheck.Report report = MachineCheck.reportOf(facts(roots(false, true), lstCanton,
                 mapChoice, List.of(), FILE_JAVA), true);
         assertFalse(report.flagReady());
@@ -247,5 +258,103 @@ class MachineCheckTest {
                 false);
         assertEquals(List.of(MachineCheck.Action.CLOSE), report.lstAction());
         assertTrue(report.strText().contains("launcher: " + fileDpm), report.strText());
+    }
+
+
+    /**
+     * A-93 (b). THE CONTROL CAN FAIL: before 2026-11-17 the report named no
+     * JDK at all, so every assertion below was false of it.
+     */
+    @Test
+    void anOpenJdkIsNamedAndNotCalledOut() {
+        MachineCheck.Jdk jdk = new MachineCheck.Jdk("25", "Oracle Corporation",
+                "OpenJDK 64-Bit Server VM", "OpenJDK Runtime Environment");
+        MachineCheck.Report report = MachineCheck.reportOf(facts(roots(false, true),
+                List.of(inst("3.6.4", InstallSource.DPM, true)), Map.of(), List.of(), FILE_JAVA,
+                jdk), false);
+
+        assertTrue(report.strText().contains("it reports: 25, Oracle Corporation"
+                + " - OpenJDK 64-Bit Server VM (OpenJDK Runtime Environment)"),
+                report.strText());
+        assertFalse(report.strText().contains("NOT AN OpenJDK BUILD"), report.strText());
+        assertFalse(report.strText().contains("GraalVM"), report.strText());
+    }
+
+
+    /**
+     * The vendor is the same one the build above carries, and that is the
+     * point: the VM and the runtime decide it, not the vendor - A-94.
+     */
+    @Test
+    void aJdkThatDoesNotSayOpenJdkIsCalledOutAndStillStarts() {
+        MachineCheck.Jdk jdk = new MachineCheck.Jdk("25", "Oracle Corporation",
+                "Java HotSpot(TM) 64-Bit Server VM", "Java(TM) SE Runtime Environment");
+        MachineCheck.Report report = MachineCheck.reportOf(facts(roots(false, true),
+                List.of(inst("3.6.4", InstallSource.DPM, true)), Map.of(), List.of(), FILE_JAVA,
+                jdk), false);
+
+        assertTrue(report.strText().contains("THIS IS NOT AN OpenJDK BUILD"), report.strText());
+        // REPORTED, NOT GATED.
+        assertTrue(report.strText().contains("Sandbox: yes"), report.strText());
+        assertTrue(report.flagReady());
+    }
+
+
+    /** A GraalVM build says `OpenJDK` in both strings - his measurement, 2026-11-17. */
+    @Test
+    void aGraalBuildIsCalledOutEvenThoughItSaysOpenJdk() {
+        MachineCheck.Jdk jdk = new MachineCheck.Jdk("21.0.2", "Oracle Corporation",
+                "OpenJDK 64-Bit Server VM GraalVM CE 21.0.2+13.1",
+                "OpenJDK Runtime Environment GraalVM CE 21.0.2+13.1");
+
+        assertEquals("THIS IS A GraalVM BUILD, and Canton 3.x does not run on one.",
+                jdk.strRefusal());
+        assertNull(new MachineCheck.Jdk("21", "Eclipse Adoptium", "OpenJDK 64-Bit Server VM",
+                "OpenJDK Runtime Environment").strRefusal());
+    }
+
+
+    @Test
+    void aJavaThatCannotBeAskedIsSaidToBeSilent() {
+        MachineCheck.Report report = MachineCheck.reportOf(facts(roots(false, true),
+                List.of(inst("3.6.4", InstallSource.DPM, true)), Map.of(), List.of(), FILE_JAVA),
+                false);
+
+        assertTrue(report.strText().contains("it did not say what it is"), report.strText());
+    }
+
+
+    @Test
+    void thePropertyIsReadOffWhatTheLauncherPrinted() {
+        String strOut = "VM settings:\n    Max. Heap Size (Estimated): 15.69G\n"
+                + "Property settings:\n"
+                + "    java.runtime.name = OpenJDK Runtime Environment\n"
+                + "    java.vendor = Oracle Corporation\n"
+                + "    java.version = 25\n"
+                + "    java.vm.name = OpenJDK 64-Bit Server VM\n";
+
+        assertEquals("OpenJDK Runtime Environment",
+                MachineCheck.strProperty(strOut, "java.runtime.name"));
+        assertEquals("25", MachineCheck.strProperty(strOut, "java.version"));
+        assertNull(MachineCheck.strProperty(strOut, "java.vendor.version"));
+    }
+
+
+    /** The whole probe, against the JVM this gate runs in. */
+    @Test
+    void aJavaAnswersWhenItIsRun() {
+        assertNull(MachineCheck.jdkOf(null));
+        assertNull(MachineCheck.jdkOf(DIR.resolve("no/such/java")));
+        String strName = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
+                .startsWith("windows") ? "java.exe" : "java";
+        Path fileJava = Path.of(System.getProperty("java.home"), "bin", strName);
+        if (!Files.isExecutable(fileJava))
+            return;
+
+        MachineCheck.Jdk jdk = MachineCheck.jdkOf(fileJava);
+
+        assertNotNull(jdk, fileJava.toString());
+        assertEquals(System.getProperty("java.version"), jdk.strVersion());
+        assertEquals(System.getProperty("java.vm.name"), jdk.strVm());
     }
 }

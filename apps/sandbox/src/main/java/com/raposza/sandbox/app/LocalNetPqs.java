@@ -11,6 +11,7 @@ import com.raposza.runtime.localnet.LocalNetPorts;
 import com.raposza.runtime.localnet.LocalNetSpec;
 
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * PQS on the LocalNetND topology: what it connects to, where it writes, and
@@ -132,13 +133,41 @@ public final class LocalNetPqs {
 
 
     /**
+     * WHICH PARTICIPANT SCRIBE READS. His instruction of 2026-09-22 names
+     * `app-provider`, and that is what this answers whenever the topology
+     * carries one. The Advanced panel can drop it - his instruction of
+     * 2026-11-17 - and then scribe takes the first participant that is not
+     * the SV; a network of nothing but the SV gets the SV.
+     *
      * @param ports the stack's port block
-     * @return the app-provider Ledger API port scribe streams from
+     * @return the participant whose Ledger API scribe streams from
+     */
+    public static String strRoleOf(LocalNetPorts ports) {
+        if (ports == null)
+            throw new IllegalArgumentException("a port block is required");
+        List<String> lstRole = ports.lstRoleLive();
+        if (lstRole.contains(STR_ROLE))
+            return STR_ROLE;
+        for (String strRole : lstRole) {
+            if (!STR_ROLE_FIRST.equals(strRole))
+                return strRole;
+        }
+        return STR_ROLE_FIRST;
+    }
+
+
+    /**
+     * A NULL BLOCK IS REFUSED, as it is by every other method here -
+     * `LocalNetPqsTest.nothingTakesANullBlock`. Rewriting this in terms of
+     * {@link #strRoleOf} turned the refusal into a 0, which is a port.
+     *
+     * @param ports the stack's port block
+     * @return the Ledger API port scribe streams from
      */
     public static int nPortLedger(LocalNetPorts ports) {
         if (ports == null)
             throw new IllegalArgumentException("a port block is required");
-        return ports.nPortLedger(STR_ROLE);
+        return ports.nPortLedger(strRoleOf(ports));
     }
 
 

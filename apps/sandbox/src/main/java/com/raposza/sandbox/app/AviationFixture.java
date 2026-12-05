@@ -108,7 +108,7 @@ public final class AviationFixture {
      * @return `~/.raposza/fixtures/aviation`, whether or not it exists
      */
     public static Path dirRootDefault() {
-        return RaposzaSettings.current().dirFixture(STR_NAME);
+        return RaposzaSettings.current().dirFixtureUsable(STR_NAME);
     }
 
 

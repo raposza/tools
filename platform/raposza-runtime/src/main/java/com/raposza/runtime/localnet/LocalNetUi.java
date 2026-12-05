@@ -160,18 +160,11 @@ public final class LocalNetUi {
      * @param strTitle the page's own name, as it calls itself
      * @param strLogin the name to type at its login box, or null when it has
      *        none
-     * @param strRole the node it belongs to - sv, app-provider or app-user -
-     *        for the Web tab's Node column
+     * @param strRole the participant it belongs to, for the Web tab's Node
+     *        column
      */
     public record Page(String strUrl, String strTitle, String strLogin, String strRole) {
     }
-
-
-    /** The roles in site order. */
-    private static final List<String> LST_ROLE = List.of("sv", "app-provider", "app-user");
-
-    /** The roles with a name service of their own - sv has none. */
-    private static final List<String> LST_ROLE_ANS = List.of("app-provider", "app-user");
 
 
     /**
@@ -189,12 +182,24 @@ public final class LocalNetUi {
      *         role-named ones first
      */
     public static List<String> lstHostName() {
+        return lstHostName(LocalNetPorts.LST_ROLE);
+    }
+
+
+    /**
+     * @param lstRole the participants this stack runs
+     * @return every hostname a browser has to be able to resolve, the
+     *         role-named ones first. The SV has no name service of its own,
+     *         so it contributes no `ans` host
+     */
+    public static List<String> lstHostName(List<String> lstRole) {
         List<String> lstOut = new ArrayList<>();
-        for (String strRole : LST_ROLE) {
+        for (String strRole : lstRole) {
             lstOut.add(strHostRole(strRole, STR_HOST_WALLET));
         }
-        for (String strRole : LST_ROLE_ANS) {
-            lstOut.add(strHostRole(strRole, STR_HOST_ANS));
+        for (String strRole : lstRole) {
+            if (!LocalNetPorts.STR_ROLE_SV.equals(strRole))
+                lstOut.add(strHostRole(strRole, STR_HOST_ANS));
         }
         lstOut.addAll(List.of(STR_HOST_WALLET, STR_HOST_ANS, STR_HOST_SV, STR_HOST_SCAN,
                 STR_HOST_CANTON, STR_HOST_JSON));
@@ -206,7 +211,7 @@ public final class LocalNetUi {
      * @param strHost what the backends are dialled on
      * @param mapPortUi role to UI port
      * @param mapAudience role to the audience its participant demands
-     * @return the three sites, sv first
+     * @return the stock three sites, sv first
      */
     public static List<Site> lstSite(String strHost, Map<String, Integer> mapPortUi,
             Map<String, String> mapAudience, Map<String, String> mapLogin) {
@@ -220,7 +225,7 @@ public final class LocalNetUi {
      * @param mapPortUi role to UI port
      * @param mapAudience role to the audience its participant demands
      * @param mapLogin role to the name typed at its login box
-     * @return the three sites, sv first
+     * @return one site per participant the numbering carries, sv first
      */
     public static List<Site> lstSite(String strHost, LocalNetPorts ports,
             Map<String, Integer> mapPortUi, Map<String, String> mapAudience,
@@ -231,7 +236,7 @@ public final class LocalNetUi {
 
 
     /**
-     * The same three sites, on an auth the caller chose.
+     * The same sites, on an auth the caller chose.
      *
      * @param strHost what the backends are dialled on
      * @param ports the numbering the backends are bound on
@@ -241,22 +246,24 @@ public final class LocalNetUi {
      * @param mapLogin role to the name typed at its login box
      * @param auth what the stack verifies; when it carries a provider the four
      *        UIs sign in there instead of minting their own tokens
-     * @return the three sites, sv first
+     * @return one site per participant the numbering carries, sv first
      */
     public static List<Site> lstSite(String strHost, LocalNetPorts ports,
             Map<String, Integer> mapPortUi, Map<String, String> mapAudience,
             Map<String, String> mapLogin, LocalNetAuth auth) {
         List<Site> lstSite = new ArrayList<>();
-        lstSite.add(siteSv(strHost, ports, nPort(mapPortUi, "sv", ports.nPortUi("sv")),
-                strAudience(mapAudience, "sv"), strLogin(mapLogin, "sv"), auth));
-        lstSite.add(siteValidator(strHost, ports, "app-provider",
-                nPort(mapPortUi, "app-provider", ports.nPortUi("app-provider")),
-                strAudience(mapAudience, "app-provider"),
-                strLogin(mapLogin, "app-provider"), auth));
-        lstSite.add(siteValidator(strHost, ports, "app-user",
-                nPort(mapPortUi, "app-user", ports.nPortUi("app-user")),
-                strAudience(mapAudience, "app-user"),
-                strLogin(mapLogin, "app-user"), auth));
+        for (String strRole : ports.lstRoleLive()) {
+            int nPortUi = nPort(mapPortUi, strRole, ports.nPortUi(strRole));
+            String strAudience = strAudience(mapAudience, strRole);
+            String strLogin = strLogin(mapLogin, strRole);
+            // THE SV CARRIES THE SV AND SCAN PAGES BESIDE ITS WALLET; every
+            // other participant is a validator and carries the same two pages
+            // whatever it is called.
+            lstSite.add(LocalNetPorts.STR_ROLE_SV.equals(strRole)
+                    ? siteSv(strHost, ports, nPortUi, strAudience, strLogin, auth)
+                    : siteValidator(strHost, ports, strRole, nPortUi, strAudience, strLogin,
+                            auth));
+        }
         return lstSite;
     }
 

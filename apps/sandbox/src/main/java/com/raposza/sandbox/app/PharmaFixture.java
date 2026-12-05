@@ -82,7 +82,7 @@ public final class PharmaFixture {
      * @return `~/.raposza/fixtures/pharma`, whether or not it exists
      */
     public static Path dirRootDefault() {
-        return RaposzaSettings.current().dirFixture(STR_NAME);
+        return RaposzaSettings.current().dirFixtureUsable(STR_NAME);
     }
 
 

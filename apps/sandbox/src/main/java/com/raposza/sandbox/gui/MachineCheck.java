@@ -10,6 +10,8 @@ import com.raposza.runtime.localnet.SpliceInstallations;
 import com.raposza.runtime.settings.RaposzaSettings;
 import com.raposza.sandbox.app.SandboxService;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -21,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 /**
  * What this machine has, and what it needs before the Sandbox can start
@@ -59,6 +62,20 @@ import java.util.Set;
  * The Sandbox's Canton is started with the `java` on PATH, not this JVM's -
  * `CantonSandboxProcess`. A machine whose Java is not on PATH runs this window
  * and then cannot start a participant, so the check says so.
+ *
+ * <h2>AND WHICH JDK THAT IS - `todo.md` A-93 (b), his instruction 2026-11-17</h2>
+ *
+ * Saying there IS a java was not enough. Canton 3.x throws
+ * `The JCE Provider canton-open-source-<version>.jar is not signed` at the
+ * FIRST TRANSACTION under a commercial Oracle JDK - A-94, measured 2026-11-15a
+ * on three user reports and on 3.5.14 on 2026-11-17 - and it does not run on
+ * GraalVM either, his measurement of 2026-11-17. A machine passes every
+ * start-up check it has and fails hours later. The PATH java is asked what it
+ * is, by running it: it is another JVM than this one, so
+ * `System.getProperty` would answer for the wrong one.
+ *
+ * It is REPORTED, NOT GATED. What a machine may start is not this check's to
+ * refuse.
  *
  * Author Claude/bentzn
  */
@@ -137,10 +154,73 @@ final class MachineCheck {
      * @param mapChoice for each of them, the Canton a start would run on
      * @param lstFound roots elsewhere
      * @param fileJava the `java` on PATH, or null
+     * @param jdk what that java says it is, or null when there is none or it
+     *        could not be asked
      */
     record Facts(ToolchainRoots roots, String strFromDpm, String strFromDaml,
             List<CantonInstallation> lstCanton, Path dirSplice, List<String> lstSplice,
-            Map<String, SpliceCanton.Choice> mapChoice, List<Found> lstFound, Path fileJava) {
+            Map<String, SpliceCanton.Choice> mapChoice, List<Found> lstFound, Path fileJava,
+            Jdk jdk) {
+    }
+
+
+    /**
+     * What the `java` on PATH answers about itself - A-93 (b).
+     *
+     * @param strVersion its `java.version`, or null
+     * @param strVendor its `java.vendor`, or null
+     * @param strVm its `java.vm.name`, or null
+     * @param strRuntime its `java.runtime.name`, or null
+     */
+    record Jdk(String strVersion, String strVendor, String strVm, String strRuntime) {
+
+        /**
+         * HIS MEASUREMENT, 2026-11-17, in another session: Canton 3.x does
+         * not run on a commercial Oracle JDK or on GraalVM. It runs on
+         * Oracle's own OpenJDK build and on the other OpenJDK builds.
+         *
+         * THE VENDOR DOES NOT DECIDE IT. The workstation's own
+         * `openjdk-25_linux-x64` reads `Oracle Corporation` as its vendor and
+         * `OpenJDK 64-Bit Server VM` as its VM - measured at his console
+         * 2026-11-17 - so a test on the vendor would condemn the build the
+         * install documents ask for.
+         *
+         * AND GRAAL IS ASKED FIRST, because a GraalVM build says `OpenJDK` in
+         * those same two strings and would otherwise pass a test for OpenJDK.
+         *
+         * @return why Canton will not run here, or null when it will
+         */
+        String strRefusal() {
+            if (flagSays(strVm, STR_GRAAL) || flagSays(strRuntime, STR_GRAAL)
+                    || flagSays(strVendor, STR_GRAAL))
+                return "THIS IS A GraalVM BUILD, and Canton 3.x does not run on one.";
+            if (flagSays(strVm, STR_OPENJDK) || flagSays(strRuntime, STR_OPENJDK))
+                return null;
+            return "THIS IS NOT AN OpenJDK BUILD. Canton 3.x starts on it and then throws"
+                    + " `The JCE Provider canton-open-source-<version>.jar is not signed` at"
+                    + " the first transaction.";
+        }
+
+
+        /**
+         * @return what a reader needs in one line, in the window's own order
+         */
+        String strLine() {
+            StringBuilder buf = new StringBuilder();
+            buf.append(strVersion == null ? "unknown version" : strVersion);
+            if (strVendor != null)
+                buf.append(", ").append(strVendor);
+            if (strVm != null)
+                buf.append(" - ").append(strVm);
+            if (strRuntime != null)
+                buf.append(" (").append(strRuntime).append(')');
+            return buf.toString();
+        }
+
+
+        private static boolean flagSays(String str, String strWord) {
+            return str != null && str.contains(strWord);
+        }
     }
 
 
@@ -158,6 +238,15 @@ final class MachineCheck {
 
 
     static final String STR_FROM_SETTINGS = "set in Settings";
+
+    /** What an OpenJDK build calls its VM or its runtime - A-94. */
+    private static final String STR_OPENJDK = "OpenJDK";
+
+    /** What a GraalVM build calls itself, which says `OpenJDK` as well. */
+    private static final String STR_GRAAL = "Graal";
+
+    /** How long the PATH java is given to say what it is. */
+    private static final int N_SECONDS_JAVA = 10;
 
     private static final String STR_NAME_JAVA = "java";
 
@@ -224,7 +313,83 @@ final class MachineCheck {
 
         Path fileJava = ToolchainRoots.fileOnPathOf(strPath, STR_NAME_JAVA, flagWindows);
         return new Facts(roots, strFromDpm, strFromDaml, lstCanton, dirSplice, lstSplice,
-                mapChoice, lstFound, fileJava);
+                mapChoice, lstFound, fileJava, jdkOf(fileJava));
+    }
+
+
+    /**
+     * Asks a java what it is, by running it. ON THE SCAN THREAD, never the
+     * event thread.
+     *
+     * The output goes to a file rather than a pipe: `-XshowSettings:properties`
+     * prints every property, `java.class.path` and `java.library.path` among
+     * them, which on a machine with a long PATH is more than a pipe buffer
+     * holds, and a reader that waits for the process while the process waits
+     * for the reader never returns.
+     *
+     * @param fileJava the launcher, or null
+     * @return what it answered, or null when there is none, it did not answer
+     *         within {@link #N_SECONDS_JAVA} seconds, or it could not be run
+     */
+    static Jdk jdkOf(Path fileJava) {
+        if (fileJava == null)
+            return null;
+        Path fileOut = null;
+        try {
+            fileOut = Files.createTempFile("raposza-jdk", ".txt");
+            ProcessBuilder bld = new ProcessBuilder(fileJava.toString(),
+                    "-XshowSettings:properties", "-version");
+            bld.redirectErrorStream(true);
+            bld.redirectOutput(fileOut.toFile());
+            Process proc = bld.start();
+            if (!proc.waitFor(N_SECONDS_JAVA, TimeUnit.SECONDS)) {
+                proc.destroyForcibly();
+                return null;
+            }
+            String strOut = Files.readString(fileOut, StandardCharsets.UTF_8);
+            Jdk jdk = new Jdk(strProperty(strOut, "java.version"),
+                    strProperty(strOut, "java.vendor"), strProperty(strOut, "java.vm.name"),
+                    strProperty(strOut, "java.runtime.name"));
+            return jdk.strVersion() == null && jdk.strVm() == null ? null : jdk;
+        }
+        catch (IOException | RuntimeException ex) {
+            return null;
+        }
+        catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        finally {
+            quietly(fileOut);
+        }
+    }
+
+
+    /**
+     * @param strOut what `-XshowSettings:properties` printed
+     * @param strName the property
+     * @return its value, trimmed, or null when the property is not there or
+     *         carries a continuation line
+     */
+    static String strProperty(String strOut, String strName) {
+        for (String strLine : strOut.split("\n")) {
+            String strTrim = strLine.strip();
+            if (strTrim.startsWith(strName + " = "))
+                return strTrim.substring(strName.length() + 3).strip();
+        }
+        return null;
+    }
+
+
+    private static void quietly(Path file) {
+        if (file == null)
+            return;
+        try {
+            Files.deleteIfExists(file);
+        }
+        catch (IOException ex) {
+            // A temporary file the system cleans up. Nothing to tell.
+        }
     }
 
 
@@ -372,6 +537,17 @@ final class MachineCheck {
         sb.append(STR_INDENT).append("java on PATH: ").append(facts.fileJava() == null
                 ? "none - the Sandbox starts its participant with the java on PATH"
                 : facts.fileJava().toString()).append('\n');
+        if (facts.jdk() != null) {
+            sb.append(STR_INDENT).append("it reports: ").append(facts.jdk().strLine())
+                    .append('\n');
+            String strRefusal = facts.jdk().strRefusal();
+            if (strRefusal != null)
+                sb.append(STR_INDENT).append(strRefusal).append(" Install an OpenJDK build -"
+                        + " Eclipse Temurin 21 or later - and put it on PATH.").append('\n');
+        }
+        else if (facts.fileJava() != null) {
+            sb.append(STR_INDENT).append("it did not say what it is").append('\n');
+        }
 
         boolean flagSandbox = facts.fileJava() != null && hasRuntime(facts.lstCanton());
         sb.append("\nCan start now\n");

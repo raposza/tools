@@ -4,10 +4,18 @@ package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.localnet.LocalNetPorts;
 import com.raposza.runtime.settings.RaposzaSettings;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -134,6 +142,72 @@ public final class Founding {
             throw new IllegalArgumentException("a Splice bundle version is required");
         return "splice" + strBundle + "_" + VersionKey.strOf(version, edition)
                 + "_p" + nPortFirst + "-" + nPortPostgres;
+    }
+
+
+    /**
+     * THE WHOLE NUMBERING, NOT ITS FIRST PORT - his report of 2026-11-17,
+     * `Network does not come up`.
+     *
+     * The mediator dialled 127.0.0.1:30040 while the sequencer listened on
+     * 30240, and it resumed an existing uid: the cluster laid back down was
+     * founded before the infrastructure block moved above the twenty-three
+     * participants - D-937 - and Canton's topology state carries the
+     * sequencer's advertised address from the founding. The first port did
+     * NOT move in that renumbering, so the key above could not tell the two
+     * generations apart. Neither can it tell three participants from four,
+     * which is the same failure one click away.
+     *
+     * The digest covers every port the stack binds, so any of them moving
+     * makes a new key and the old cluster is simply never restored again.
+     *
+     * @param strBundle the Splice bundle version
+     * @param version the stock Canton the participants run inside
+     * @param edition its edition
+     * @param ports the numbering this stack binds
+     * @return the key
+     * @throws IllegalArgumentException when the bundle or the numbering is
+     *         missing
+     */
+    public static String strKeyOfLocalNet(String strBundle, VersionId version, Edition edition,
+            LocalNetPorts ports) {
+        if (ports == null)
+            throw new IllegalArgumentException("a port block is required");
+        return strKeyOfLocalNet(strBundle, version, edition, ports.nPortFirst(),
+                ports.nPortPostgres()) + "_t" + strDigestOf(ports);
+    }
+
+
+    /**
+     * EVERY PORT, IN A FIXED ORDER, so the same numbering always answers the
+     * same eight characters and any move answers others. Sorted because a map
+     * built in another order is the same numbering.
+     *
+     * @param ports the numbering
+     * @return the first eight hex characters of its sha-256
+     */
+    private static String strDigestOf(LocalNetPorts ports) {
+        List<String> lstLine = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : ports.mapPort().entrySet()) {
+            lstLine.add(entry.getKey() + "=" + entry.getValue());
+        }
+        Collections.sort(lstLine);
+        lstLine.add("postgres=" + ports.nPortPostgres());
+        try {
+            byte[] arrHash = MessageDigest.getInstance("SHA-256")
+                    .digest(String.join("\n", lstLine).getBytes(StandardCharsets.UTF_8));
+            StringBuilder bld = new StringBuilder();
+            for (int idx = 0; idx < 4; idx++) {
+                bld.append(String.format("%02x", arrHash[idx]));
+            }
+            return bld.toString();
+        }
+        catch (NoSuchAlgorithmException ex) {
+            // SHA-256 IS IN EVERY JDK; this cannot happen and a key that
+            // changed with the run would restore nothing, so it names the
+            // numbering instead.
+            throw new IllegalStateException("no sha-256 in this JDK", ex);
+        }
     }
 
 

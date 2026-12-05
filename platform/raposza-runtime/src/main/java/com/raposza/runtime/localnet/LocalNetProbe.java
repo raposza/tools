@@ -57,7 +57,15 @@ public final class LocalNetProbe {
 
     private static final int N_DEPTH_DAR = 8;
 
-    private static final String[] ARR_ROLE = { "sv", "app-provider", "app-user" };
+    /**
+     * EVERY PARTICIPANT THE STACK RUNS, read off the numbering this probe was
+     * given - his instruction of 2026-11-17, `todo.md` A-95.
+     *
+     * @return the participants, in index order, blanks dropped
+     */
+    private List<String> lstRole() {
+        return ports.lstRoleLive();
+    }
 
     private static final String[] ARR_AUTH_MARK = { "AUTH", "OIDC", "OAUTH", "TOKEN", "CLIENT",
             "AUDIENCE", "ISSUER", "JWK", "JWT", "KEYCLOAK", "SECRET", "PASSWORD", "USER",
@@ -273,7 +281,7 @@ public final class LocalNetProbe {
      */
     private void probeJsonLedgerApi() {
         System.out.println("--- json ledger-api, authenticated");
-        for (String strRole : ARR_ROLE) {
+        for (String strRole : lstRole()) {
             String strBase = "http://" + strHost + ":" + ports.nPortJson(strRole);
             String strSubject = env("AUTH_" + envRole(strRole) + "_VALIDATOR_USER_NAME",
                     LocalNetToken.STR_SUBJECT_LEDGER);
@@ -427,7 +435,7 @@ public final class LocalNetProbe {
      */
     private void probeDatabases() {
         System.out.println("--- databases");
-        for (String strDb : LocalNetSpec.lstAllDatabases()) {
+        for (String strDb : LocalNetSpec.lstAllDatabases(lstRole())) {
             try (Connection conn = connect(strDb);
                     Statement stmt = conn.createStatement();
                     ResultSet rs = stmt.executeQuery(

@@ -27,6 +27,19 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class SpliceInstallationsTest {
 
+    @Test
+    void theCantonLineIsReadOffTheJarOrNotAtAll() {
+        assertEquals("3.7", SpliceInstallations.strCantonLineOf(
+                "1.12.14 2.13.18 3.7.1 scala"));
+        assertEquals("3.6", SpliceInstallations.strCantonLineOf(
+                "2.13.18 3.6.0-snapshot.20260928.20326.0.v5616afeb"));
+
+        // TWO CANDIDATES ARE A GUESS, and a guess starts the wrong line.
+        assertNull(SpliceInstallations.strCantonLineOf("3.6.3 3.7.1"));
+        assertNull(SpliceInstallations.strCantonLineOf("2.13.18 1.12.14"));
+        assertNull(SpliceInstallations.strCantonLineOf(null));
+    }
+
     private String strWas;
 
     private boolean flagSet;

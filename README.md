@@ -55,7 +55,9 @@ AS <maintenance control> QUERY Main:Defect WHERE grounded = true;
 ## Why Raposza
 
 * **No containers.** Built for machines where Docker is unavailable, inconvenient or prohibited.
-* **Linux and Windows.** One Java 21 runtime, two application jars.
+* **Linux and Windows.** One OpenJDK 21 runtime - not a commercial Oracle
+  JDK and not GraalVM, `FIRST_INSTALL.md` section 1 - and two application
+  jars.
 * **Every organization's view.** Two organizations on two participants, each in its own tab, so you see exactly what each of them sees.
 * **Supported means tested.** Every capability is stated against the Canton versions it was run on.
 * **Open source.** Apache-2.0. Canton and Splice come from Digital Asset; Raposza does not redistribute them.

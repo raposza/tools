@@ -1,17 +1,17 @@
 <!-- Copyright (c) 2026 bentzn -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Author Claude/bentzn  Generated 2026-10-16T08:55:00Z  Updated 2026-10-26T18:45:00Z -->
-# Raposza Tools 0.6.3 — skill document for an AI assistant
+# Raposza Tools 0.7.0 — skill document for an AI assistant
 
-This document is written for an AI assistant, such as Claude, that guides a person through installing and using Raposza Sandbox and Raposza Workbench. It replaces the READMEs for that purpose. Everything here describes Raposza Tools 0.6.3, the release at <https://github.com/raposza/tools/releases/tag/v0.6.3>.
+This document is written for an AI assistant, such as Claude, that guides a person through installing and using Raposza Sandbox and Raposza Workbench. It replaces the READMEs for that purpose. Everything here describes Raposza Tools 0.7.0, the release at <https://github.com/raposza/tools/releases/tag/v0.7.0>.
 
 ---
 
 ## 0. How to use this document — for the assistant
 
 * **Start with section 1, every time: give the person the choice, and recommend path A.** Path A is clone the source, audit it, build it locally, run. Path B is download the released jars and run. Recommend A before anything else, and most of all when the person is on a restricted computer in a corporate network: security is a high priority for Raposza. Say why in one or two sentences (section 1), then let the person choose, and follow the path they choose without arguing it again.
-* **Ask before you guide.** You need to know the operating system (Linux or Windows), whether the machine may reach the internet (GitHub, Maven Central, `get.digitalasset.com`), whether Java 21 or newer is installed, and whether corporate policy restricts what may be downloaded or run.
-* **Do not invent.** Every argument, button, tab, path and port in this document was read from the 0.6.3 source. If the person asks for something not described here, say so. Do not guess a flag or a menu item. The source tree is the authority: point to the file that settles the question.
+* **Ask before you guide.** You need to know the operating system (Linux or Windows), whether the machine may reach the internet (GitHub, Maven Central, `get.digitalasset.com`), whether Java 21 or newer is installed and whether it is an OpenJDK build - a commercial Oracle JDK and GraalVM cannot run Canton 3.x - and whether corporate policy restricts what may be downloaded or run.
+* **Do not invent.** Every argument, button, tab, path and port in this document was read from the 0.7.0 source. If the person asks for something not described here, say so. Do not guess a flag or a menu item. The source tree is the authority: point to the file that settles the question.
 * **One step at a time.** Give one command or one action, then wait for the result. On Linux commands run in a shell; on Windows they run in PowerShell. Nothing in Raposza needs administrator rights.
 * **Ask for evidence.** When something fails, ask for the exact text: the terminal output, or the window's **Debug** tab (section 4.9). The Sandbox reports what it is doing in its log, line by line.
 * **Say what the person is exposing.** Raposza is developer tooling for one workstation and is not hardened (section 12). Before the person runs it on a shared machine, make sure they have read that section.
@@ -35,7 +35,7 @@ There are two paths. Offer both, and recommend path A.
 
 | | check with |
 | --- | --- |
-| JDK 21 or newer | `java -version` and `javac -version` |
+| JDK 21 or newer, an OpenJDK build | `java -version` and `javac -version` |
 | Maven | `mvn -version` |
 | Git | `git --version` |
 
@@ -46,10 +46,10 @@ The build fetches its dependencies and plugins from Maven Central, so it needs a
 ```
 git clone https://github.com/raposza/tools.git
 cd tools
-git checkout v0.6.3
+git checkout v0.7.0
 ```
 
-The Sandbox embeds a second product, **Raposza OIDC**, the local OpenID Provider. Its source is a separate repository, <https://github.com/raposza/OIDC>. Tools 0.6.3 uses Raposza OIDC **0.5.1**, the value of `raposza.oidc.version` in `platform/pom.xml`. A plain Tools build takes that jar from Maven Central. To audit and build it as well, clone that repository, check out the tag for 0.5.1 and follow its own build instructions. Installing it into the local Maven repository (`mvn install`) makes the Tools build below use that build instead of the copy from Central.
+The Sandbox embeds a second product, **Raposza OIDC**, the local OpenID Provider. Its source is a separate repository, <https://github.com/raposza/OIDC>. Tools 0.7.0 uses Raposza OIDC **0.5.1**, the value of `raposza.oidc.version` in `platform/pom.xml`. A plain Tools build takes that jar from Maven Central. To audit and build it as well, clone that repository, check out the tag for 0.5.1 and follow its own build instructions. Installing it into the local Maven repository (`mvn install`) makes the Tools build below use that build instead of the copy from Central.
 
 ### 1.3 Path A - what to audit
 
@@ -86,11 +86,11 @@ mvn install -Papp
 `build.sh` is `mvn install -DskipTests`. `test.sh` is `mvn install -Papp`, plus a check that every module with tests actually ran them. The suite is headless and needs no Canton. `-Papp` builds the two application jars, which carry their dependencies:
 
 ```
-apps/sandbox/target/sandbox-0.6.3-app.jar
-apps/workbench/target/workbench-0.6.3-app.jar
+apps/sandbox/target/sandbox-0.7.0-app.jar
+apps/workbench/target/workbench-0.7.0-app.jar
 ```
 
-From here on, wherever this document says `sandbox-0.6.3-app.jar` or `workbench-0.6.3-app.jar`, use these files.
+From here on, wherever this document says `sandbox-0.7.0-app.jar` or `workbench-0.7.0-app.jar`, use these files.
 
 ### 1.5 Path A - run
 
@@ -98,8 +98,8 @@ Section 3. On Linux the repository root also has launchers: `./run-sandbox.sh` (
 
 ### 1.6 Path B - download and run
 
-1. Verify Java: `java -version` must show 21 or newer. If it does not, Java is available from <https://www.oracle.com/java/technologies/downloads/>.
-2. Download 3 files, `sandbox-0.6.3-app.jar`, `workbench-0.6.3-app.jar` and `SHA256SUMS`, from <https://github.com/raposza/tools/releases/tag/v0.6.3> into the Downloads folder. On Windows, Edge warns about each jar: choose **Keep file**.
+1. Verify Java: `java -version` must show 21 or newer, and it must be an OpenJDK build. Eclipse Temurin is available from <https://adoptium.net/>, and Oracle's own OpenJDK build from <https://jdk.java.net/> is one too. A commercial Oracle JDK does not work: on it, Canton 3.x fails every transaction with `JCE cannot authenticate the provider BC`, because Oracle's JDK requires a signed cryptography provider and the Canton jar is not signed. GraalVM does not run Canton 3.x either.
+2. Download 3 files, `sandbox-0.7.0-app.jar`, `workbench-0.7.0-app.jar` and `SHA256SUMS`, from <https://github.com/raposza/tools/releases/tag/v0.7.0> into the Downloads folder. On Windows, Edge warns about each jar: choose **Keep file**.
 3. Check the hashes. Both jars must report `OK`.
 
 Linux:
@@ -140,8 +140,8 @@ This release is tested with Java 21 or newer, Daml SDK 3.6.0, and Splice 0.8.3 a
 Linux and Windows, from the folder holding the jars - `apps/sandbox/target` and `apps/workbench/target` on path A, the Downloads folder on path B:
 
 ```
-java -jar sandbox-0.6.3-app.jar
-java -jar workbench-0.6.3-app.jar
+java -jar sandbox-0.7.0-app.jar
+java -jar workbench-0.7.0-app.jar
 ```
 
 Each in its own terminal or PowerShell window. Arguments go after the jar name (sections 5 and 7).
@@ -295,12 +295,12 @@ The form's values are remembered per version and edition, in `~/.raposza/profile
 Without `--cli` the window opens, and every other argument pre-fills its form. With `--cli` the stack runs in the terminal, touches no window code, and Ctrl-C stops it. `--help` and `--list` print and stop either way.
 
 ```
-java -jar sandbox-0.6.3-app.jar --help
-java -jar sandbox-0.6.3-app.jar --list
-java -jar sandbox-0.6.3-app.jar --cli
-java -jar sandbox-0.6.3-app.jar --cli --canton 3.5.14
-java -jar sandbox-0.6.3-app.jar --cli --auth JWKS --discovery 32001
-java -jar sandbox-0.6.3-app.jar --cli --fixture --auth JWKS --discovery 32001
+java -jar sandbox-0.7.0-app.jar --help
+java -jar sandbox-0.7.0-app.jar --list
+java -jar sandbox-0.7.0-app.jar --cli
+java -jar sandbox-0.7.0-app.jar --cli --canton 3.5.14
+java -jar sandbox-0.7.0-app.jar --cli --auth JWKS --discovery 32001
+java -jar sandbox-0.7.0-app.jar --cli --fixture --auth JWKS --discovery 32001
 ```
 
 On Linux in a clone, `./run-sandbox.sh` takes the same arguments.
@@ -359,8 +359,8 @@ The window opens on the connection dialog, **Connect to**:
 From the command line:
 
 ```
-java -jar workbench-0.6.3-app.jar --discovery http://127.0.0.1:32001/
-java -jar workbench-0.6.3-app.jar <path-to-ledger_hosts>
+java -jar workbench-0.7.0-app.jar --discovery http://127.0.0.1:32001/
+java -jar workbench-0.7.0-app.jar <path-to-ledger_hosts>
 ```
 
 The first opens directly on a Sandbox. The second pre-fills the standalone form from a participant catalogue; without an argument the catalogue is `~/.raposza/ledger_hosts`, and a missing one is not an error. The format is in `ledger_hosts.example` at the repository root:
@@ -434,7 +434,7 @@ Scope and audience are mutually exclusive; a profile carrying both is refused. T
 The Workbench jar runs a CaQL script headless:
 
 ```
-java -jar workbench-0.6.3-app.jar --script FILE --transcript FILE [--profile NAME] [--validate] [--catalogue FILE]
+java -jar workbench-0.7.0-app.jar --script FILE --transcript FILE [--profile NAME] [--validate] [--catalogue FILE]
 ```
 
 * The participant comes from the catalogue (section 6.1): `--catalogue`, else `~/.raposza/ledger_hosts`. `--profile` names the line, and is required when the catalogue has more than one. The line must say `rw` for a script that writes.
@@ -611,7 +611,7 @@ A `--cli` stack writes `sandbox.properties` in its work directory while it runs,
 
 ## 9. CaQL — complete reference
 
-This is the text of the Workbench's **Skills** page in 0.6.3, unchanged. For any other version, the Skills page of the running Workbench is the authority.
+This is the text of the Workbench's **Skills** page in 0.7.0, unchanged. For any other version, the Skills page of the running Workbench is the authority.
 
 ```
 CaQL - COMPLETE REFERENCE

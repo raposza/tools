@@ -14,7 +14,7 @@ leaves open. Read it before you run the Sandbox on a machine other people use.
 
 | | check with |
 | --- | --- |
-| JDK 21 | `java -version` |
+| JDK 21, an OpenJDK build | `java -version` |
 | Maven 3.8.7 or later | `mvn -version` |
 | Git | `git --version` |
 
@@ -22,6 +22,11 @@ The build resolves its dependencies from Maven Central, so it needs a route
 there. The Sandbox runs Canton, which you obtain from Digital Asset, and none of
 it is included in this repository. Section 4 covers how the window installs it
 for you.
+
+A commercial Oracle JDK builds Raposza but cannot run Canton 3.x: every
+transaction fails with `JCE cannot authenticate the provider BC`. GraalVM
+cannot run it either. Run what you build on an OpenJDK build -
+`FIRST_INSTALL.md` section 1.
 
 
 ## 2 - Download
