@@ -28,6 +28,12 @@ the root.
   repository, `github.com/raposza/OIDC`, its own `SECURITY.md` and its own
   review. The Sandbox carries a copy of its jar and decides how it is started;
   that part IS in scope here and is described in `docs/security-review.md`.
+* **raposza-runtime and LabNet**, `com.raposza:raposza-runtime` and
+  `com.raposza:raposza-labnet`: process supervision, the embedded PostgreSQL
+  and the LabNet runner the Sandbox is built on. They have their own
+  repositories, `github.com/raposza/runtime` and `github.com/raposza/labnet`,
+  each with its own `SECURITY.md` and its own review. How the Sandbox uses
+  them IS in scope here.
 
 ## Supported versions
 
@@ -36,13 +42,14 @@ and no backports; a fix arrives as a new version.
 
 ## When this was last reviewed
 
-**Reviewed 2026-12-05 for 0.7.0**, against the tree as it stands -
+**Reviewed 2026-12-13 for 0.8.0**, against the tree as it stands -
 `docs/security-review.md` carries the result, with Raposza OIDC at 0.5.1. The
 first review was 2026-09-25, the second 2026-09-26 for 0.4.0, the third
 2026-09-27 for 0.4.1, the fourth 2026-10-05 for 0.5.0, the fifth 2026-10-06
 for 0.5.0, the sixth 2026-10-14 for 0.6.0, the seventh 2026-10-14 for 0.6.1,
 the eighth 2026-10-26 for 0.6.2, the ninth 2026-10-31 for 0.6.3, the tenth
-2026-11-17 for 0.6.4, which was not released.
+2026-11-17 for 0.6.4, which was not released, the eleventh 2026-12-05 for
+0.7.0.
 
 ## The short statement of the model
 
@@ -55,7 +62,7 @@ network anyone else is on. Six consequences you should read before running it:
 * **Every credential the Sandbox creates is a published test credential.** Web
   UI users and the identity provider's admin use the password `123456`; the
   embedded PostgreSQL runs trust authentication as `postgres`/`postgres`;
-  LocalNetND signs its tokens with HS256 over the literal secret `unsafe`, with
+  LabNet signs its tokens with HS256 over the literal secret `unsafe`, with
   no expiry. None of them is a secret and none of them should guard anything
   you care about.
 * **The Sandbox window starts an identity provider that mints a token for any
@@ -81,7 +88,7 @@ network anyone else is on. Six consequences you should read before running it:
 * **The debug log gathers all of it into one file you are asked to send.**
   Every Sandbox window writes `logs/sandbox-<time>-<pid>.log` under the
   Raposza directory: every log line - the test credentials above and
-  LocalNetND's token that never expires among them - the settings file, and
+  LabNet's token that never expires among them - the settings file, and
   the proxy and Java environment variables. A proxy password in
   `HTTPS_PROXY`, `HTTP_PROXY` or `JAVA_TOOL_OPTIONS` is in it.
 * **One class of content is replaced in it, and it is not the credentials.**

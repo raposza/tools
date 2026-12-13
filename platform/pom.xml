@@ -11,7 +11,7 @@
 
     <groupId>com.raposza</groupId>
     <artifactId>raposza-platform</artifactId>
-    <version>0.7.0</version>
+    <version>0.8.0</version>
     <packaging>pom</packaging>
     <name>raposza-platform</name>
     <description>Explore and act on a Canton participant node</description>
@@ -58,9 +58,9 @@
              Maven Central that day. -->
         <nimbus.jose.version>10.10</nimbus.jose.version>
 
-        <!-- Raposza OIDC, built from the sibling tree `raposza_oidc/` and
-             resolved from the repository like any other dependency - D-774.
-             It is NOT ${project.version}: the two trees release separately
+        <!-- Raposza OIDC, its own project, github.com/raposza/OIDC, resolved
+             from Maven Central like any other dependency - D-774.
+             It is NOT ${project.version}: the two projects release separately
              and nothing keeps their numbers in step. NIMBUS MUST MATCH the
              version oidc-core compiles against, above; bump both or
              neither. -->
@@ -68,6 +68,13 @@
 
         <!-- Raposza Design, its own workspace and its own release - D-848. -->
         <raposza.design.version>0.4.0</raposza.design.version>
+
+        <!-- raposza-runtime and raposza-labnet, their own projects on Maven
+             Central since 2026-12-13 - github.com/raposza/runtime and
+             github.com/raposza/labnet, his decisions of 2026-12-13. NOT
+             ${project.version}: they release separately. -->
+        <raposza.runtime.version>0.8.0</raposza.runtime.version>
+        <raposza.labnet.version>0.4.0</raposza.labnet.version>
 
         <!-- Ledger API stubs. CORRECTED 2026-08-03: the two generations do NOT
              share an artifactId. v1 comes from com.daml:bindings-java; the v2
@@ -124,7 +131,12 @@
              Versions NOT verified as latest; bump deliberately. The driver is
              42.7.13 since 2026-10-05, from 42.7.4: CVE-2025-49146,
              channel binding not enforced when required, fixed in 42.7.7. -->
-        <zonky.postgres.version>2.2.2</zonky.postgres.version>
+        <!-- 2.2.3, and the server binaries at 17.12.0, since 2026-12-13:
+             raposza-runtime 0.8.0's own, his decisions of 2026-12-13 -
+             PostgreSQL 14 reached its end of life on 2026-11-12. Managed here
+             too, so that nothing in this reactor resolves an older one. -->
+        <zonky.postgres.version>2.2.3</zonky.postgres.version>
+        <zonky.postgres.binaries.version>17.12.0</zonky.postgres.binaries.version>
         <postgresql.driver.version>42.7.13</postgresql.driver.version>
 
         <maven.enforcer.version>3.6.3</maven.enforcer.version>
@@ -169,10 +181,11 @@
         <module>caql-core</module>
         <module>raposza-target-2x</module>
         <module>raposza-target-3x</module>
-        <!-- The three modules the stack is split across. In the reactor
-             rather than outside it, because a rule outside the reactor is
-             not run. -->
-        <module>raposza-runtime</module>
+        <!-- The modules the stack is split across. In the reactor rather
+             than outside it, because a rule outside the reactor is not run.
+             raposza-runtime left for Maven Central on 2026-12-13 with its
+             coordinate; what Tech kept of it is raposza-settings. -->
+        <module>raposza-settings</module>
         <module>raposza-canton</module>
         <module>raposza-sandbox</module>
     </modules>
@@ -282,6 +295,37 @@
                 <groupId>io.zonky.test</groupId>
                 <artifactId>embedded-postgres</artifactId>
                 <version>${zonky.postgres.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.zonky.test.postgres</groupId>
+                <artifactId>embedded-postgres-binaries-linux-amd64</artifactId>
+                <version>${zonky.postgres.binaries.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.zonky.test.postgres</groupId>
+                <artifactId>embedded-postgres-binaries-linux-amd64-alpine</artifactId>
+                <version>${zonky.postgres.binaries.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.zonky.test.postgres</groupId>
+                <artifactId>embedded-postgres-binaries-darwin-amd64</artifactId>
+                <version>${zonky.postgres.binaries.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.zonky.test.postgres</groupId>
+                <artifactId>embedded-postgres-binaries-windows-amd64</artifactId>
+                <version>${zonky.postgres.binaries.version}</version>
+            </dependency>
+            <!-- From Maven Central since 2026-12-13, each its own project. -->
+            <dependency>
+                <groupId>com.raposza</groupId>
+                <artifactId>raposza-runtime</artifactId>
+                <version>${raposza.runtime.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.raposza</groupId>
+                <artifactId>raposza-labnet</artifactId>
+                <version>${raposza.labnet.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.postgresql</groupId>

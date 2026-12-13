@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.ToolchainRoots;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.localnet.SpliceInstallations;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.labnet.SpliceInstallations;
+import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.app.SandboxOptions;
 
 import java.io.IOException;

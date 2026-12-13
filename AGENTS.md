@@ -18,7 +18,7 @@ runtime.
 | --- | --- |
 | `apps/sandbox` | starts a local Canton stack, headless or in a window |
 | `apps/workbench` | inspects and acts on a participant |
-| the JWKS mint | Raposza OIDC, its own tree `raposza_oidc/` beside this one, resolved as an artefact - D-774 |
+| the JWKS mint | Raposza OIDC, its own project `github.com/raposza/OIDC`, resolved from Maven Central as an artefact - D-774 |
 
 `README.md` carries the capability support matrix - what works, on which Canton
 generation, measured against which version. Read it before claiming anything

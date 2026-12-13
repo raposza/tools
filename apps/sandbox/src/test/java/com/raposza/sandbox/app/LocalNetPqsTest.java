@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.raposza.canton.install.VersionId;
 import com.raposza.runtime.db.PostgresCoordinates;
-import com.raposza.runtime.localnet.LocalNetPorts;
-import com.raposza.runtime.localnet.LocalNetSpec;
+import com.raposza.labnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetSpec;
 import com.raposza.runtime.port.PortClass;
 
 import org.junit.jupiter.api.Test;

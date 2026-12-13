@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.localnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetPorts;
 
 import org.junit.jupiter.api.Test;
 

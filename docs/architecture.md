@@ -28,7 +28,10 @@ raposza/                    development aggregator, packaging pom
     raposza-target-2x/       Ledger API v1 client  (Canton 2.9, 2.10)
     raposza-target-3x/       Ledger API v2 client  (Canton 3.4, 3.5)
     raposza-test-idp/        local test identity provider
-    raposza-runtime/         process supervision, embedded PostgreSQL, free ports, native Splice LocalNet
+    raposza-settings/        the settings file, RaposzaSettings. Process supervision,
+                            embedded PostgreSQL and free ports are
+                            com.raposza:raposza-runtime, and LabNet, the native Splice
+                            LocalNet, is com.raposza:raposza-labnet - both from Maven Central
     raposza-canton/          installations, config, overlays, node launching, DARs, PQS
     raposza-sandbox/         the stack: what a sandbox IS, the order it starts in,
                             and what each Canton version supports
@@ -466,7 +469,8 @@ lifecycle.
 
 Those exist, and they are named here so a maintainer does not write a second
 one. `PortGuard.requireInRange` and `PortGuard.nAbove`, and `ProcessSettle` and
-`JvmCommand` beside them, are in `raposza-runtime`. `InstallFs` and
+`JvmCommand` beside them, are in `com.raposza:raposza-runtime`, from its own
+repository. `InstallFs` and
 `ScribeLaunch` and `ConsoleScript` are in `raposza-canton`. Every one of them
 was two identical copies before it was one.
 

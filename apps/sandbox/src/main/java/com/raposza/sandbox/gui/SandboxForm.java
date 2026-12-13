@@ -6,7 +6,7 @@ import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.CantonInstallations;
 import com.raposza.canton.install.DpmBundles;
 import com.raposza.canton.install.ToolchainRoots;
-import com.raposza.runtime.localnet.SpliceInstallations;
+import com.raposza.labnet.SpliceInstallations;
 import com.raposza.canton.topology.SandboxPorts;
 import com.raposza.sandbox.SandboxStack;
 import com.raposza.sandbox.caps.FeatureSupport;

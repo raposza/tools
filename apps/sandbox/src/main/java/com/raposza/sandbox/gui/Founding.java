@@ -4,8 +4,9 @@ package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.localnet.LocalNetPorts;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.labnet.LocalNetPorts;
+import com.raposza.runtime.db.SandboxPostgres;
+import com.raposza.settings.RaposzaSettings;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -279,6 +280,18 @@ public final class Founding {
      * @param dirData where the cluster goes; it is REPLACED
      */
     public void restore(Path dirData) {
+        // ITS OWN WORDS, not the store's: a founding snapshot is listed
+        // nowhere, so it cannot be right-clicked - Reset founding is the way
+        // to it. His decision of 2026-12-13 (Q5): no migration.
+        String strMajor = Snapshots.strMajorOther(
+                store.dirOf(STR_NAME).resolve(Snapshots.STR_DIR_DATA),
+                SandboxPostgres.N_PG_MAJOR);
+        if (strMajor != null)
+            throw new IllegalStateException("The founding snapshot for " + strKey
+                    + " holds a cluster PostgreSQL " + strMajor + " wrote, and this Sandbox"
+                    + " runs PostgreSQL " + SandboxPostgres.N_PG_MAJOR + ", which does not open"
+                    + " it. Nothing was restored. Press Reset founding on the Settings tab: the"
+                    + " next start founds the network again and takes a new one.");
         store.restore(STR_NAME, dirData);
     }
 

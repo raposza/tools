@@ -24,17 +24,17 @@ import com.raposza.canton.topology.AuthOverlay;
 import com.raposza.canton.topology.SandboxPorts;
 import com.raposza.canton.topology.StorageOverlay;
 import com.raposza.jwt.TokenShape;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.SandboxStack;
 import com.raposza.runtime.lifecycle.StackService_i;
-import com.raposza.runtime.localnet.LocalNetAuth;
-import com.raposza.runtime.localnet.LocalNetPorts;
-import com.raposza.runtime.localnet.LocalNetSpec;
+import com.raposza.labnet.LocalNetAuth;
+import com.raposza.labnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetSpec;
 import com.raposza.runtime.db.PostgresCoordinates;
-import com.raposza.runtime.localnet.LocalNetRunner;
-import com.raposza.runtime.localnet.LocalNetUi;
-import com.raposza.runtime.localnet.SpliceCheck;
-import com.raposza.runtime.localnet.SpliceInstallations;
+import com.raposza.labnet.LocalNetRunner;
+import com.raposza.labnet.LocalNetUi;
+import com.raposza.labnet.SpliceCheck;
+import com.raposza.labnet.SpliceInstallations;
 import com.raposza.sandbox.StackComponent;
 import com.raposza.sandbox.app.JwtMintProcess;
 import com.raposza.sandbox.app.LocalNetPqs;
@@ -180,7 +180,7 @@ public final class SandboxWindow extends JFrame {
     private static final String STR_TITLE = "Raposza Sandbox";
 
     /** What the LocalNet topology adds to it - his instruction, 2026-09-21. */
-    private static final String STR_TITLE_LOCALNET = STR_TITLE + " - LocalNetND";
+    private static final String STR_TITLE_LOCALNET = STR_TITLE + " - LabNet";
 
     private static final int N_WIDTH_RIGHT_MIN = 420;
 
@@ -637,7 +637,7 @@ public final class SandboxWindow extends JFrame {
             + " standard three participants only.";
 
     private static final String STR_PHARMA_FAILED =
-            "Pharma data was not created; LocalNetND is running";
+            "Pharma data was not created; LabNet is running";
 
     /** The same moment, where a script exited non-zero. */
     private static final String STR_AVIATION_FAILED =
@@ -3226,7 +3226,7 @@ public final class SandboxWindow extends JFrame {
                     return;
                 if (choice.inst() == null) {
                     offerCanton(strVersion, choice, false, "Splice " + strVersion
-                            + " is installed, but LocalNetND cannot start it.\n\n");
+                            + " is installed, but LabNet cannot start it.\n\n");
                     return;
                 }
                 // NOT IN MAIN - his instruction, 2026-10-30.
@@ -3972,7 +3972,7 @@ public final class SandboxWindow extends JFrame {
 
         this.nNanoStart = System.nanoTime();
         separateRun();
-        milestone("Starting LocalNetND " + strVersion
+        milestone("Starting LabNet " + strVersion
                 + (strSnapshotRunning == null ? "" : " with snapshot " + strSnapshotRunning));
         // THE PARTICIPANTS, NAMED - his instruction of 2026-11-17. The list
         // is chosen before any window exists and nothing else in the log says
@@ -4118,7 +4118,7 @@ public final class SandboxWindow extends JFrame {
         // the bootstrap and the founding, and a total that left those out
         // would be a smaller number than the one the reader just sat through.
         discoveryWarnIfUnbound();
-        milestone("LocalNetND up in " + Milestones.strTimeOf(
+        milestone("LabNet up in " + Milestones.strTimeOf(
                 Duration.ofNanos(System.nanoTime() - nNanoStart)));
         // AND NOTHING IS UPLOADED ON THIS PATH, so the ledger is founded and
         // empty right here - unlike the Sandbox, where the DARs go in during
@@ -5624,8 +5624,12 @@ public final class SandboxWindow extends JFrame {
         // THE ADVANCED PANEL'S LIST, NOT THE STOCK THREE - his instruction of
         // 2026-11-17, `todo.md` A-95. `RaposzaSettings` carries the three
         // first ports and knows nothing of a topology, so the list is applied
-        // here and every reader of this method follows it.
-        return RaposzaSettings.current().portsLocalNet(lstRoleHere());
+        // here and every reader of this method follows it. LabNet's numbering
+        // is composed here since 2026-12-13: raposza-settings does not depend
+        // on LabNet.
+        RaposzaSettings settings = RaposzaSettings.current();
+        return LocalNetPorts.ofRoles(lstRoleHere(), settings.nPortFirst(),
+                settings.nPortUiFirst(), settings.nPortPostgres());
     }
 
 

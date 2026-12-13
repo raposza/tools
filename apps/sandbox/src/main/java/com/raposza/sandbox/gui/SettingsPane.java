@@ -3,8 +3,8 @@
 package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.ToolchainRoots;
-import com.raposza.runtime.localnet.SpliceInstallations;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.labnet.SpliceInstallations;
+import com.raposza.settings.RaposzaSettings;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;

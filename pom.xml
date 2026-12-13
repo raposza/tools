@@ -20,7 +20,7 @@
 
     <groupId>com.raposza</groupId>
     <artifactId>raposza-aggregator</artifactId>
-    <version>0.7.0</version>
+    <version>0.8.0</version>
     <packaging>pom</packaging>
     <name>raposza</name>
 
@@ -28,9 +28,9 @@
         <module>platform</module>
         <module>apps/sandbox</module>
         <!-- apps/jwtmint was HERE until 2026-09-19. It is Raposza OIDC now,
-             its own tree and its own reactor beside this one, and this
-             reactor resolves it as a published artefact - D-774, A-32,
-             `raposza_oidc.md` section 4. -->
+             its own project, github.com/raposza/OIDC, released separately,
+             and this reactor resolves it from Maven Central as a published
+             artefact - D-774, A-32. -->
         <module>apps/workbench</module>
     </modules>
 

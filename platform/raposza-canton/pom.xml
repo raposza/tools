@@ -25,7 +25,7 @@
     <parent>
         <groupId>com.raposza</groupId>
         <artifactId>raposza-platform</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </parent>
 
     <artifactId>raposza-canton</artifactId>
@@ -45,7 +45,24 @@
         <dependency>
             <groupId>com.raposza</groupId>
             <artifactId>raposza-runtime</artifactId>
+        </dependency>
+        <!-- RaposzaSettings: PqsInstallations and ToolchainRoots read the
+             installation directories from it. It sat in raposza-runtime until
+             that left for Maven Central on 2026-12-13. -->
+        <dependency>
+            <groupId>com.raposza</groupId>
+            <artifactId>raposza-settings</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <!-- LabNet, from Maven Central since 2026-12-13: SpliceAcquire
+             installs a Splice bundle where SpliceInstallations looks and
+             checks it with SpliceCheck and SpliceLaunch. Those classes sat in
+             raposza-runtime, below this module, until LabNet left with them,
+             so the edge is the one there was. Version managed in
+             platform/pom.xml. -->
+        <dependency>
+            <groupId>com.raposza</groupId>
+            <artifactId>raposza-labnet</artifactId>
         </dependency>
         <!-- Arrived with topology/. AuthOverlay
              renders a participant's auth-services block from an AuthPlan, and

@@ -12,7 +12,7 @@ package com.raposza.sandbox.app;
  * SETTING here yet, and that is a deliberate gap rather than an oversight: the
  * Aviation offer carries a `Never` because it is raised on every Sandbox start,
  * and a `fixture.pharma.offer` needs a component on {@link
- * com.raposza.runtime.settings.RaposzaSettings} and a row on the Settings tab -
+ * com.raposza.settings.RaposzaSettings} and a row on the Settings tab -
  * which is the delivery after this one. Until then the question is Yes or Not
  * now, once per window.
  *
@@ -45,7 +45,7 @@ public final class PharmaOffer {
 
     /** No bundle names this Canton, so `build` has nothing to run under. */
     public static final String STR_WHY_TOOLCHAIN =
-            "no Daml SDK on this machine can build for the Canton LocalNetND runs";
+            "no Daml SDK on this machine can build for the Canton LabNet runs";
 
     /** No Splice bundle on this machine - `todo.md` A-75. */
     public static final String STR_WHY_NO_SPLICE = "no Splice on this machine";

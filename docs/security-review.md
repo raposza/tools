@@ -7,18 +7,38 @@ code, from a static reading of this tree on 2026-09-25, read again on
 2026-09-26 against the tree released as 0.4.0, on 2026-09-27 for 0.4.1, on
 2026-10-05 for 0.5.0, on 2026-10-06 for 0.5.0 with Raposza OIDC 0.5.1, and on
 2026-10-14 for 0.6.0, on 2026-10-14 for 0.6.1, on 2026-10-26 for 0.6.2, and
-on 2026-10-31 for 0.6.3, on 2026-11-17 for 0.6.4 and on 2026-12-05 for
-0.7.0.
+on 2026-10-31 for 0.6.3, on 2026-11-17 for 0.6.4, on 2026-12-05 for
+0.7.0 and on 2026-12-13 for 0.8.0.
 Nothing in it was
 established by a third party, and no third party has signed anything about it.
 When an external audit exists it will be published beside this document,
 unedited.
 
+**Reviewed 2026-12-13 for 0.8.0.** The changes since 0.7.0 were read against
+the tree, and `SECURITY.md` with them; Raposza OIDC stays at 0.5.1. **MOVED
+OUT OF THIS TREE:** process supervision, the embedded PostgreSQL, the port
+classes and the stack lifecycle are `com.raposza:raposza-runtime` 0.8.0, and
+the native LocalNet runner - LocalNetND, called LabNet from this release - is
+`com.raposza:raposza-labnet` 0.4.0. Both are released from their own
+repositories to Maven Central, each with its own `SECURITY.md` and review, and
+the Sandbox takes them from there as it takes Raposza OIDC. The classes this
+document names from them - `SandboxPostgres`, `PortClass`, `PortGuard`,
+`ManagedProcess`, `JvmCommand`, `ProcessSettle`, and every `LocalNet*`,
+`Splice*` and `CantonImage` - were reviewed here for 0.7.0 and were NOT read
+again for this release - section 13. **CHANGED:** the embedded PostgreSQL
+server is 17.12 where it was 14 - section 9; raposza-runtime refuses a cluster
+another PostgreSQL major wrote before it starts it, and the Sandbox refuses a
+snapshot of one before it copies anything - section 4; the settings file is
+read through raposza-runtime's `RaposzaHome`, at the same path, and its class
+is `com.raposza.settings.RaposzaSettings` in `platform/raposza-settings`; the
+Workbench leaves the PostgreSQL binary jars out, since raposza-runtime
+declares them beside embedded-postgres. **RENAMED:** LocalNetND is LabNet
+throughout. The rest stands as reviewed for 0.7.0.
 **Reviewed 2026-12-05 for 0.7.0.** 0.6.4 was not released; 0.7.0 carries what
 was reviewed for it and the changes since, which were read against the tree,
 and `SECURITY.md` with them; Raposza OIDC stays at 0.5.1. **THREE STATEMENTS
 WERE STALE and are corrected:** the opening paragraph and section 3 said
-LocalNetND is three participants, and section 3 gave its web UIs three ports;
+LabNet is three participants, and section 3 gave its web UIs three ports;
 the participants are the bundle's three or a list the user chooses, at most
 23, and both port blocks are numbered for 23. **ADDED:** the configuration
 the Sandbox writes for a participant the Splice bundle does not ship, in
@@ -107,7 +127,7 @@ the discovery document's DARs and `GET /dars` in section 3; the data source
 classes put first on Canton's and Splice's classpath on Windows, in sections 1
 and 4 - on the single participant that predates 0.5.0 and was not described;
 the DPM install of the single participant in section 2; the Pharma
-population's grants in section 5; LocalNetND's proxy bypass for loopback in
+population's grants in section 5; LabNet's proxy bypass for loopback in
 section 7; the Workbench's built-in reader in section 9. The rest stands as
 reviewed for 0.5.0.
 
@@ -158,7 +178,7 @@ the reporting channel.
 
 **What Raposza is, in one paragraph.** Two desktop applications and the
 libraries under them. **Raposza Sandbox** starts a local Canton stack - a
-single participant, or LocalNetND, a Splice network of three participants or of a list the user
+single participant, or LabNet, a Splice network of three participants or of a list the user
 chooses, run
 natively - as ordinary processes of the user, on an embedded PostgreSQL, with an
 identity provider beside it, and publishes how to reach all of it. **Raposza
@@ -169,6 +189,10 @@ below say exactly where that shows.
 
 Paths in this document are relative to the repository root; `apps/sandbox/...`
 and `platform/...` are Java packages under `src/main/java/com/raposza/`.
+`SandboxPostgres`, `RaposzaHome`, `PortClass`, `PortGuard`, `ManagedProcess`,
+`JvmCommand` and `ProcessSettle` are raposza-runtime's,
+<https://github.com/raposza/runtime>; every `LocalNet*` and `Splice*` class and
+`CantonImage` are LabNet's, <https://github.com/raposza/labnet>.
 
 
 ## 1 - What executes, and how the command line is built
@@ -230,8 +254,8 @@ metacharacter taken from user input was NOT established by this review.
 Windows refuses a setting Canton and Splice send on their connections, so on
 Windows the Sandbox copies two class files out of its own jar,
 `WinPgDataSource`, before each start - into the work directory's `pgshim/` for
-the single participant, into `<state root>/localnet/pgshim/` for LocalNetND -
-and puts that directory first on the classpath of Canton and, on LocalNetND,
+the single participant, into `<state root>/localnet/pgshim/` for LabNet -
+and puts that directory first on the classpath of Canton and, on LabNet,
 of Splice (`PgShim`, `LocalNetRunner.useDataSource`). Anything that can write
 that directory chooses code that runs inside Canton - the same account.
 
@@ -268,7 +292,7 @@ start. The Workbench downloads nothing.
 
 | what | from | when |
 | --- | --- | --- |
-| the newest DPM version string | `https://get.digitalasset.com/install/latest` | the toolchain banner's Install on LocalNetND; on the single participant, the SDK row's Install on a machine with no DPM, after **Install DPM?** |
+| the newest DPM version string | `https://get.digitalasset.com/install/latest` | the toolchain banner's Install on LabNet; on the single participant, the SDK row's Install on a machine with no DPM, after **Install DPM?** |
 | the DPM archive | `https://get.digitalasset.com/install/dpm-sdk/dpm-<v>-<os>-<arch>.tar.gz` or `.zip` | the same |
 | a Daml SDK archive | `https://github.com/digital-asset/daml/releases/download/v<v>/...` | an Install in the SDK dialog, only where no DPM is present |
 | Canton and the SDK components | `oci://europe-docker.pkg.dev/da-images/public-all/components/...`, fetched by `dpm`, not by this code | an Install in the SDK dialog; `dpm version --all` also runs when that dialog opens |
@@ -276,7 +300,7 @@ start. The Workbench downloads nothing.
 | a Splice bundle, about 1.5 GB | `https://github.com/digital-asset/decentralized-canton-sync/releases/download/v<v>/<v>_splice-node.tar.gz` | a row's Install in that dialog |
 | a help page as Markdown | `https://docs.canton.network/...` | AUTOMATICALLY when a help dialog opens |
 | `daml-script` and its dependencies | resolved by `dpm build` / `daml build` | the first fixture build for a Canton version |
-| the newest Daml SDK of the Canton line a Splice release names, and DPM first where it is missing | the DPM rows above, and `dpm` itself | **Download** in the dialog a LocalNetND start raises when no Canton of that line is installed |
+| the newest Daml SDK of the Canton line a Splice release names, and DPM first where it is missing | the DPM rows above, and `dpm` itself | **Download** in the dialog a LabNet start raises when no Canton of that line is installed |
 
 **TLS IS THE ONLY INTEGRITY CONTROL, AND WHAT IS DOWNLOADED IS THEN EXECUTED.**
 `platform/raposza-canton/.../install/Download.java` checks the HTTP status and,
@@ -317,7 +341,7 @@ holds its thread until the window is closed.
 
 **Every port is above 1024.** The defaults sit in three classes - 30000-30999
 for nodes, 31000-31999 for web UIs, 32000-32767 for administrative endpoints -
-`platform/raposza-runtime/.../settings/PortClass.java`. Each block's first port
+raposza-runtime's `PortClass`. Each block's first port
 is a setting.
 
 | listener | default port | bound to | authentication |
@@ -331,8 +355,8 @@ is a setting.
 | Canton 2.x domain, public and admin | 6867, 6868 | not set here; Canton's default | none configured here |
 | 2.x JSON API | 6864 | not set here; the JSON API's default was NOT established | `--allow-insecure-tokens` |
 | scribe health endpoint (PQS on) | the stack's highest port plus one | not set here; scribe's default was NOT established | not established |
-| LocalNetND: the participants of the topology - the bundle's three, or the list chosen under **Advanced**, at most 23 - each with a validator app; a sequencer and a mediator, and a second pair only when `app-provider` is in the list; scan, the SV app | 30010 upwards: ten ports a participant, up to 30239; the shared nodes 30240-30251 | not set here; the Splice bundle's configuration applies and was NOT established | HS256 over `unsafe` by default; JWKS against Raposza OIDC from the window |
-| LocalNetND web UIs and their reverse proxy | 31000 upwards, one port a participant, ten apart, at most 31220 | `127.0.0.1` - `LocalNetRunner.STR_HOST` | none at the proxy; the UIs sign in against the configured provider |
+| LabNet: the participants of the topology - the bundle's three, or the list chosen under **Advanced**, at most 23 - each with a validator app; a sequencer and a mediator, and a second pair only when `app-provider` is in the list; scan, the SV app | 30010 upwards: ten ports a participant, up to 30239; the shared nodes 30240-30251 | not set here; the Splice bundle's configuration applies and was NOT established | HS256 over `unsafe` by default; JWKS against Raposza OIDC from the window |
+| LabNet web UIs and their reverse proxy | 31000 upwards, one port a participant, ten apart, at most 31220 | `127.0.0.1` - `LocalNetRunner.STR_HOST` | none at the proxy; the UIs sign in against the configured provider |
 
 **The page server is a forward, not a gate.** It serves the files under
 `~/.raposza/rawars`, refusing a path that leaves a site's directory and any
@@ -366,7 +390,7 @@ restored from. **`GET /dars`** answers with every template, choice, field and
 type in those DARs, decoded from the files on the request's own thread, two
 requests at a time; a description that fails answers with its reason.
 
-**LocalNetND's reverse proxy answers the JSON API hosts with
+**LabNet's reverse proxy answers the JSON API hosts with
 `Access-Control-Allow-Origin: *`** and GET, POST, PUT, DELETE and OPTIONS, as
 the vendor's own proxy does - `LocalNetWeb`, `LocalNetUi`. In the default HS256
 mode, the `/config.js` it serves to the browser carries `secret: 'unsafe'`,
@@ -392,14 +416,14 @@ The state root is `~/.raposza`, or `%APPDATA%\raposza` on Windows
 | `audit.jsonl` | one line per CaQL submission | **`rw-------`** at creation |
 | `sandbox/<version>/work/` | the generated Canton configuration - which holds the admin token, the HMAC secret and the database password - logs, `sandbox.properties`, `admin-token.txt`, and on Windows `pgshim/` - section 1 | umask |
 | `sandbox/<version>/data/` | the PostgreSQL cluster; wiped at every start unless `--data-dir` is given | as PostgreSQL creates it |
-| `snapshots/` | whole copies of a stopped PostgreSQL data directory, per version and per LocalNetND key | the data files keep their mode; the directories and the meta file take the umask |
+| `snapshots/` | whole copies of a stopped PostgreSQL data directory, per version and per LabNet key. One another PostgreSQL major wrote - every snapshot taken with 0.7.0 or earlier, PostgreSQL 14 - is refused on restore before anything is copied (`Snapshots.strMajorOther`) | the data files keep their mode; the directories and the meta file take the umask |
 | `fixtures/aviation`, `fixtures/pharma` | Daml project sources | umask |
 | `rawars/` | the pages the window's page server serves, put there by the user; read, never written | the user's |
 | `jwtmint/keys` | Raposza OIDC's key set, private members included, and its users and clients - among them scribe's client and its secret, registered by the window again at each start and never removed - section 5 | written by that service; see its review |
 | `raposza-oidc/raposza-oidc-app.jar` | the carried provider, unpacked | umask; `.part` then move |
 | `oidc-access/<port>/access.log` | the provider's access log, one line per request WITH ITS QUERY - so a mint for an HMAC participant leaves that participant's secret here. In `java.io.tmpdir` until 2026-10-05 | **`rwx------`** on both directories where the file system has POSIX permissions; the file takes the umask |
 | `packages/` | cached Daml-LF packages | umask; temporary file then atomic move |
-| `localnet/pgshim/` (Windows) | the data source classes put first on LocalNetND's classpaths - section 1 | umask; rewritten before each start |
+| `localnet/pgshim/` (Windows) | the data source classes put first on LabNet's classpaths - section 1 | umask; rewritten before each start |
 | `install/` | the DPM archive the window downloads and the trees it and a chosen archive are unpacked into; nothing removes them | umask |
 | `logs/sandbox-<UTC stamp>-<pid>.log` | the debug log, one per window - section 6; this machine's identifiers are replaced in it and no credential is; the newest ten are kept and older ones deleted when a window opens | umask, the directory too |
 
@@ -407,7 +431,7 @@ The embedded PostgreSQL's binaries are unpacked into `java.io.tmpdir`, or,
 when that fails, into `raposza-tmp` beside the Sandbox jar (`SandboxPostgres`).
 
 `~/.splice/` holds the downloaded Splice bundles - or the Settings tab's
-Splice directory does, when it is set - and, by default, LocalNetND's run
+Splice directory does, when it is set - and, by default, LabNet's run
 directory `~/.splice/native-localnet`, which does not move with that setting:
 its PostgreSQL cluster, the staged
 configuration - which carries `secret = "unsafe"`, and for each participant
@@ -443,9 +467,9 @@ authentication, so the password is not checked.
 
 **Shared secrets.** The Sandbox's HMAC default is
 `raposza-sandbox-unsafe-shared-secret`, held in clear in the profile
-(`AuthSettings`). LocalNetND's is `unsafe` (`LocalNetToken`).
+(`AuthSettings`). LabNet's is `unsafe` (`LocalNetToken`).
 
-**LocalNetND's onboarding secrets.** A validator onboards at the SV with a
+**LabNet's onboarding secrets.** A validator onboards at the SV with a
 secret the SV expects. The bundle's own participants take theirs from the
 bundle's environment files; a participant added under **Advanced** gets
 `<name>-validator-onboarding-secret`, which anyone can derive from its name,
@@ -458,7 +482,7 @@ It is a test value like every other credential here.
 * The window defaults to JWKS against Raposza OIDC; `none (wildcard)`,
   `unsafe-jwt-hmac-256` and certificate modes are selectable.
 * `--cli` is UNAUTHENTICATED unless `--auth <mode>` is given.
-* LocalNetND defaults to HS256 over `unsafe` when run from the command line,
+* LabNet defaults to HS256 over `unsafe` when run from the command line,
   and to JWKS against Raposza OIDC from the window.
 
 **The admin token.** A random UUID per start, configured into Canton as the
@@ -485,7 +509,7 @@ left as it is, because registering one client makes it check every caller.
 **Token lifetimes.** 24 h for a Sandbox-minted token on Canton 3.5.6 and later,
 and 240 s below that, where the participant refuses longer ones. A token the
 Workbench mints from a JWKS file is valid for a thousand years, by design and
-with the reason at `ProfileAuth.TTL_DEFAULT`. LocalNetND's HS256 tokens carry
+with the reason at `ProfileAuth.TTL_DEFAULT`. LabNet's HS256 tokens carry
 NO expiry. There is no revocation anywhere: a token is valid until it expires.
 
 **Private keys.** Raposza OIDC's signing keys are under `jwtmint/keys` and are
@@ -511,7 +535,7 @@ OIDC's command line, which carries its admin password, is not logged.
 
 **What still reaches the log, knowingly.**
 
-* LocalNetND prints, at start, its database user and password, the HS256
+* LabNet prints, at start, its database user and password, the HS256
   secret, and one complete `curl` line with a signed token that does not
   expire (`LocalNetRunner`). They are test values and the output is how a
   developer is told how to call the stack.
@@ -528,7 +552,7 @@ OIDC's command line, which carries its admin password, is not logged.
 writes `logs/sandbox-<UTC stamp>-<pid>.log` under the state root (`DebugLog`,
 `LogTee`, `LogPane.useDebugLog`). It receives every line the console and every
 log pane receive, untrimmed, so everything this section says reaches a log
-reaches that file too: LocalNetND's database password, its HS256 secret and
+reaches that file too: LabNet's database password, its HS256 secret and
 its token with no expiry, the identity provider's admin user and password as
 its log pane states them at start, and every command line as logged. Its
 header adds the Sandbox's command line, the JVM's arguments, the settings file
@@ -582,13 +606,13 @@ What does leave:
 * the Workbench's connections to the hosts its profiles name, and to the token
   URL a discovery document publishes - which need not be on loopback.
 
-LocalNetND's own calls on loopback are kept away from a proxy the machine sets
+LabNet's own calls on loopback are kept away from a proxy the machine sets
 for every JVM: both of its process groups start with
 `-Dhttp.nonProxyHosts=localhost|127.*|[::1]` added to `JAVA_TOOL_OPTIONS`,
 unless that already names a list, which is then left as it is
 (`LocalNetRunner.strToolOptions`).
 
-The LocalNetND web UIs' configuration names a favicon on `www.hyperledger.org`,
+The LabNet web UIs' configuration names a favicon on `www.hyperledger.org`,
 copied from the vendor's; the BROWSER fetches it, not this process. On
 Canton 2.x the help dialog has no in-window page: its button hands a
 `docs.daml.com` URL to the desktop's browser (`HelpDialog`, `FieldHelp`).
@@ -599,10 +623,10 @@ Canton 2.x the help dialog has no in-window page: its button hands a
 None beyond an ordinary user account. Nothing needs root, `sudo` or an
 elevated Windows prompt - the DPM bootstrap is an unprivileged install into the
 user's home - and no port below 1024 is bound. `/etc/hosts` is never written;
-LocalNetND prints the lines it would like there and leaves them to the user.
+LabNet prints the lines it would like there and leaves them to the user.
 
 `build.sh` and `test.sh` write into `target/` and the local Maven repository.
-The Sandbox writes `~/.splice` when LocalNetND is chosen, and `~/.splice` or
+The Sandbox writes `~/.splice` when LabNet is chosen, and `~/.splice` or
 the Settings tab's Splice directory when a Splice bundle is installed -
 section 4.
 
@@ -624,12 +648,14 @@ in `platform/pom.xml`:
 | Bouncy Castle (`bcprov-jdk18on`) | 1.85 | not declared here: it arrives through the Daml artefacts, and the version is managed so that it is ours |
 | Guava | 33.7.2-jre | the same |
 | Scala library | 2.13.16 | the same - the Daml-LF reader's runtime |
-| embedded PostgreSQL (`io.zonky.test:embedded-postgres`) | 2.2.2 | the Sandbox's database |
+| embedded PostgreSQL (`io.zonky.test:embedded-postgres`) | 2.2.3, its server binaries `io.zonky.test.postgres:embedded-postgres-binaries-*` 17.12.0 | the Sandbox's database, declared by raposza-runtime; the Workbench excludes the binaries |
 | PostgreSQL JDBC | 42.7.13 | the same |
 | FlatLaf | 3.5.1 | the Swing look and feel |
 | SLF4J | 2.0.16 | logging |
 | JUnit Jupiter | 5.11.3 | tests only |
 | `com.raposza.oidc:raposza-oidc-core`, `raposza-oidc-server` (app) | 0.5.1 | tokens; the provider the Sandbox carries |
+| `com.raposza:raposza-runtime` | 0.8.0 | process supervision, the embedded PostgreSQL, the port classes, the settings root |
+| `com.raposza:raposza-labnet` | 0.4.0 | the LabNet topology; `raposza-canton` and the Sandbox. The Workbench carries it through `raposza-canton`, as it carried the same classes in 0.7.0 |
 | `com.raposza.design:raposza-design` | 0.4.0 | tokens, the Inter and Hack fonts, the logo |
 | `com.raposza.design:raposza-design-maven-plugin` | 0.4.0 | BUILD TIME only: renders the application icons from SVG. Its SVG library stays in the plugin's classpath and reaches no application jar |
 
@@ -798,12 +824,12 @@ owed.
   node and, in HMAC mode, the participant's shared secret.
 * **L-6 Credentials are written to disk in clear, mostly with the umask's
   permissions** - the admin token, the HMAC secret in the profile, the
-  LocalNetND secret and token, a saved Workbench token (owner-only). Section 4.
+  LabNet secret and token, a saved Workbench token (owner-only). Section 4.
 * **L-7 Plaintext channels by default.** The Workbench uses TLS only when the
   profile asks for it; the Admin API channel is plaintext on loopback.
 * **L-8 Some secrets are visible on the process list** - scribe's token, client
   secret and database password, Raposza OIDC's admin password.
-* **L-9 LocalNetND's tokens never expire, and its secret is served to the
+* **L-9 LabNet's tokens never expire, and its secret is served to the
   browser** in `/config.js` in HS256 mode, as the vendor's UIs require.
 * **L-10 Snapshots copy the whole database cluster**, including whatever keys
   Canton keeps in it, unencrypted.
@@ -829,7 +855,7 @@ owed.
   GHSA-w9fj-cfpg-grvv. Point the Workbench at participants you trust -
   section 9.
 * **L-18 The debug log gathers every log line into one file meant to be
-  sent** - the test credentials, LocalNetND's token with no expiry, the
+  sent** - the test credentials, LabNet's token with no expiry, the
   settings file and the proxy and JVM environment variables, written with the
   umask's permissions - section 6. This machine's identifiers are replaced in
   it; its credentials are not. Read it before sending it.
@@ -881,6 +907,10 @@ not point it at a credential you would mind publishing.
   were not read.
 * **No scanner output exists** - no static analysis, no secret scan of the
   build output.
+* **raposza-runtime 0.8.0 and LabNet 0.4.0 were not read again for 0.8.0.**
+  What this document says of their classes was read for 0.7.0, when they were
+  part of this tree; LabNet 0.4.0 has changed since. Their own repositories
+  carry their own reviews.
 * **No third party** has reviewed any of it.
 
 
@@ -897,8 +927,9 @@ this section is a reading of the tree, not the result of a trial.
   licence agreement and no other agreement; nothing in the licence or in the
   tree constrains a fork.
 * **Building without the supplier.** Every dependency and every plugin
-  resolves from Maven Central, the two Raposza artefacts this tree consumes
-  included - Raposza OIDC and the Raposza design package. A repository
+  resolves from Maven Central, the four Raposza artefacts this tree consumes
+  included - Raposza OIDC, the Raposza design package, raposza-runtime and
+  LabNet. A repository
   declared in a POM fails the build at `validate`: the enforcer rule
   `requireNoRepositories` runs in every module. Nothing in this tree calls an
   address of the supplier's at run time.

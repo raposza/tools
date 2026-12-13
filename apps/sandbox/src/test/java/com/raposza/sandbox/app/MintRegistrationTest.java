@@ -5,9 +5,9 @@ package com.raposza.sandbox.app;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.raposza.runtime.localnet.LocalNetAuth;
-import com.raposza.runtime.localnet.LocalNetPorts;
-import com.raposza.runtime.localnet.LocalNetUi;
+import com.raposza.labnet.LocalNetAuth;
+import com.raposza.labnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetUi;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;

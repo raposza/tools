@@ -5,8 +5,8 @@ package com.raposza.sandbox.app;
 import com.raposza.canton.topology.Sandbox2xPorts;
 import com.raposza.canton.topology.SandboxPorts;
 import com.raposza.runtime.db.PostgresCoordinates;
-import com.raposza.runtime.localnet.LocalNetPorts;
-import com.raposza.runtime.localnet.LocalNetSpec;
+import com.raposza.labnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetSpec;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

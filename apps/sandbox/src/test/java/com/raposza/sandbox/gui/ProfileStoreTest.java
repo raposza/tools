@@ -4,7 +4,7 @@ package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

@@ -12,7 +12,7 @@
     <parent>
         <groupId>com.raposza</groupId>
         <artifactId>raposza-platform</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
         <relativePath>../../platform/pom.xml</relativePath>
     </parent>
 
@@ -95,6 +95,13 @@
                 <exclusion>
                     <groupId>org.postgresql</groupId>
                     <artifactId>postgresql</artifactId>
+                </exclusion>
+                <!-- raposza-runtime 0.8.0 declares the four platform binary
+                     jars itself, beside embedded-postgres, so excluding that
+                     alone no longer reaches them - 2026-12-13. -->
+                <exclusion>
+                    <groupId>io.zonky.test.postgres</groupId>
+                    <artifactId>*</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>

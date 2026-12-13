@@ -3,7 +3,7 @@
 package com.raposza.sandbox.app;
 
 import com.raposza.canton.install.Edition;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.process.SandboxLauncher;
 
 import org.junit.jupiter.api.Test;

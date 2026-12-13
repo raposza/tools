@@ -24,7 +24,7 @@ import java.util.function.IntConsumer;
 
 import com.raposza.jwt.TokenShape;
 import com.raposza.sandbox.app.AuthSettings;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -903,7 +903,8 @@ public final class JwtMintProcess {
      * Looks for the packaged service.
      *
      * Three places, in order: an explicit system property; the LOCAL MAVEN
-     * REPOSITORY, where `raposza_oidc/build.sh` installs it; and the copy
+     * REPOSITORY, where Maven puts it when it resolves it from Maven Central;
+     * and the copy
      * carried inside this application's own jar.
      *
      * <h2>Why the local repository and not a sibling directory</h2>
@@ -1029,9 +1030,10 @@ public final class JwtMintProcess {
         Path fileFound = fileJarFound();
         if (fileFound == null) {
             throw new IllegalStateException("no " + STR_GLOB_JAR + " was found."
-                    + " Build it with:\n\n"
-                    + "    (cd ../raposza_oidc && ./build.sh)\n\n"
-                    + "or point -D" + STR_PROP_JAR + " at one.");
+                    + " Raposza OIDC is released on Maven Central as"
+                    + " com.raposza.oidc:raposza-oidc-server, classifier app;"
+                    + " put that jar in the local Maven repository,"
+                    + " or point -D" + STR_PROP_JAR + " at one.");
         }
         this.fileJar = fileFound;
         this.flagStopping = false;

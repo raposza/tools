@@ -15,7 +15,7 @@ body:
       label: Component
       options:
         - Sandbox - single participant
-        - Sandbox - LocalNetND
+        - Sandbox - LabNet
         - Workbench
         - CaQL
         - Installation (FIRST_INSTALL.md)

@@ -10,7 +10,7 @@ import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.InstallSource;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.localnet.SpliceInstallations;
+import com.raposza.labnet.SpliceInstallations;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -144,7 +144,7 @@ class SpliceCantonTest {
                 List.of(inst("3.4.11", true), inst("3.6.3", true)));
 
         assertNull(choice.inst());
-        assertTrue(choice.strRefusal().startsWith("LocalNetND runs Splice 0.8 and later; 0.5.10"),
+        assertTrue(choice.strRefusal().startsWith("LabNet runs Splice 0.8 and later; 0.5.10"),
                 choice.strRefusal());
         assertNull(choice.strLineNeeded());
         assertTrue(SpliceCanton.isBelowFloor("0.7.5"));

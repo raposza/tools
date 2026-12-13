@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.app;
 
-import com.raposza.runtime.localnet.LocalNetUi;
+import com.raposza.labnet.LocalNetUi;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

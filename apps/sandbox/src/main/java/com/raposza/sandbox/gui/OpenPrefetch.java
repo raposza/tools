@@ -3,7 +3,7 @@
 package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.CantonInstallation;
-import com.raposza.runtime.localnet.SpliceInstallations;
+import com.raposza.labnet.SpliceInstallations;
 import com.raposza.sandbox.app.JwtMintProcess;
 import com.raposza.sandbox.app.SandboxService;
 

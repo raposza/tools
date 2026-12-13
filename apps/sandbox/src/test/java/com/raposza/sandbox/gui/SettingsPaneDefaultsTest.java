@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.raposza.runtime.localnet.SpliceInstallations;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.labnet.SpliceInstallations;
+import com.raposza.settings.RaposzaSettings;
 
 import java.awt.GraphicsEnvironment;
 import java.lang.reflect.InvocationTargetException;

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.app.DiscoveryDoc;
 import com.raposza.sandbox.app.SandboxApp;
 import com.raposza.sandbox.app.SandboxOptions;

@@ -6,8 +6,8 @@ import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.InstallSource;
 import com.raposza.canton.install.ToolchainLauncher;
 import com.raposza.canton.install.ToolchainRoots;
-import com.raposza.runtime.localnet.SpliceInstallations;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.labnet.SpliceInstallations;
+import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.app.SandboxService;
 
 import java.io.IOException;
@@ -500,7 +500,7 @@ final class MachineCheck {
             sb.append(STR_INDENT).append(strVersion).append(": ");
             if (SpliceCanton.isBelowFloor(strVersion)) {
                 sb.append("older than ").append(SpliceCanton.STR_SPLICE_MIN)
-                        .append(" - LocalNetND does not run it\n");
+                        .append(" - LabNet does not run it\n");
                 continue;
             }
             flagSpliceRunnable = true;
@@ -554,7 +554,7 @@ final class MachineCheck {
         sb.append(STR_INDENT).append("Sandbox: ").append(flagSandbox ? "yes"
                 : !hasRuntime(facts.lstCanton()) ? "no - no Canton is installed"
                 : "no - there is no java on PATH").append('\n');
-        sb.append(STR_INDENT).append("LocalNetND: ").append(flagSpliceStartable ? "yes"
+        sb.append(STR_INDENT).append("LabNet: ").append(flagSpliceStartable ? "yes"
                 : !flagSpliceRunnable ? "no - no Splice " + SpliceCanton.STR_SPLICE_MIN
                         + " or later is installed"
                 : "no - its Canton is offered when it starts").append('\n');

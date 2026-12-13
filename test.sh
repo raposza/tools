@@ -20,9 +20,9 @@
 # renamed leaves its last result behind for ever and every later run adds it
 # to the totals.
 #
-# Every test in this reactor runs from a plain checkout with one exception:
-#   RAPOSZA_IT_PG=1   SandboxPostgresTest, against the embedded PostgreSQL
-#                       it starts itself
+# Every test in this reactor runs from a plain checkout. SandboxPostgresTest,
+# which RAPOSZA_IT_PG=1 enabled, left on 2026-12-13 with raposza-runtime for
+# its own project on Maven Central.
 set -eu
 cd "$(dirname "$0")"
 
@@ -97,23 +97,6 @@ for m in $MODULES_WITH_TESTS; do
         echo "ran: $m - $cnt_run executed"
     fi
 done
-
-# Printed on EVERY run, not only when it is unset. What the script SEES is the
-# one thing it can report without inference, so it reports it always.
-echo
-if [ "${RAPOSZA_IT_PG:-}" = "" ]; then
-    echo "RAPOSZA_IT_PG = (unset) - SandboxPostgresTest is skipped"
-else
-    echo "RAPOSZA_IT_PG = $RAPOSZA_IT_PG"
-    rep="platform/raposza-runtime/target/surefire-reports/TEST-com.raposza.runtime.db.SandboxPostgresTest.xml"
-    if [ ! -f "$rep" ]; then
-        echo "WARNING: it is set but that suite produced no report at all."
-        echo "         It did NOT run."
-    elif grep -q '<skipped' "$rep"; then
-        echo "WARNING: it is set but that suite was skipped. Check the value"
-        echo "         is spelled correctly and exported."
-    fi
-fi
 
 if [ "$rc" -ne 0 ]; then
     echo "test: FAILED"

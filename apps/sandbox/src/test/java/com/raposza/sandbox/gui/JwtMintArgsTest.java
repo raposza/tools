@@ -7,7 +7,7 @@ import com.raposza.sandbox.app.JwtMintProcess;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 
 import java.util.List;
 

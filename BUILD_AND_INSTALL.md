@@ -19,7 +19,8 @@ leaves open. Read it before you run the Sandbox on a machine other people use.
 | Git | `git --version` |
 
 The build resolves its dependencies from Maven Central, so it needs a route
-there. The Sandbox runs Canton, which you obtain from Digital Asset, and none of
+there. Raposza's own libraries from other repositories - Raposza OIDC,
+raposza-runtime and LabNet - come from there too. The Sandbox runs Canton, which you obtain from Digital Asset, and none of
 it is included in this repository. Section 4 covers how the window installs it
 for you.
 
@@ -88,7 +89,7 @@ java -jar (Get-ChildItem apps\sandbox\target\sandbox-*-app.jar).FullName
 The window first asks what to start:
 
 * **Single participant** - one Canton, one embedded PostgreSQL.
-* **LocalNetND** - a Splice network natively: sv, app-provider and app-user.
+* **LabNet** - a Splice network natively: sv, app-provider and app-user.
 
 ### Get Canton
 
@@ -101,7 +102,7 @@ again.
 A machine with no DPM shows an empty SDK box. Its **Install** asks **Install
 DPM?**, fetches Digital Asset's package manager, DPM, into your home directory
 and selects the SDK DPM brought. Once DPM is there, the same button opens a
-dialog that installs further SDKs, newest first. On LocalNetND a banner at the
+dialog that installs further SDKs, newest first. On LabNet a banner at the
 top of the window offers DPM instead, the box lists Splice bundles, and the
 button lists Splice releases from 0.8 on and downloads the one you choose
 into `~/.splice`. A Splice release runs on the newest installed Canton of the
@@ -123,6 +124,10 @@ Choose an SDK and press **Start**. Each row names the SDK first - the
 `sdk-version` of your `daml.yaml` - and then the Canton it runs, which from
 SDK 3.5.2 on is a different number. Once the stack is up, the tabs show its state and logs, and it is published for the Workbench on
 `127.0.0.1:32001`. Closing the window stops the stack.
+
+A snapshot taken with 0.7.0 or earlier is refused: it holds a PostgreSQL 14
+cluster, and this release runs PostgreSQL 17. Delete it and take it again; for
+the founding snapshot, press **Reset founding** on the Settings tab.
 
 ### In the terminal instead
 
@@ -175,7 +180,7 @@ The connection dialog offers two things:
 | settings, profiles, run directories, snapshots, fixtures | `~/.raposza` | `%APPDATA%\raposza` |
 | Workbench profiles, the CaQL audit log | `~/.raposza` | `%USERPROFILE%\.raposza` |
 | Splice bundles | `~/.splice` | `%USERPROFILE%\.splice` |
-| LocalNetND's run directory | `~/.splice/native-localnet` | `%USERPROFILE%\.splice\native-localnet` |
+| LabNet's run directory | `~/.splice/native-localnet` | `%USERPROFILE%\.splice\native-localnet` |
 | the Sandbox's debug logs, the newest ten | `~/.raposza/logs` | `%APPDATA%\raposza\logs` |
 
 Every Sandbox window writes one debug log there, with every log line, the

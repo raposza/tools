@@ -13,7 +13,7 @@ import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.InstallSource;
 import com.raposza.canton.install.ToolchainRoots;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.localnet.SpliceInstallations;
+import com.raposza.labnet.SpliceInstallations;
 
 import java.io.IOException;
 import java.nio.file.Files;

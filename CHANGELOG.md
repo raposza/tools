@@ -2,6 +2,25 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Changelog
 
+## 0.8.0 - 2026-12-13
+
+* **LocalNetND is now called LabNet.** The topology question, the window
+  title, the log and the documents say LabNet. Nothing that ends up in a party
+  ID changed, and the discovery document still names the topology `localnet`.
+* **The embedded PostgreSQL is 17.12; it was 14.** A snapshot taken with
+  0.7.0 or earlier holds a PostgreSQL 14 cluster, which 17 does not open:
+  **Start** on it says so and restores nothing. Delete it - right-click it in
+  the list - and take it again; for the founding snapshot, press **Reset
+  founding** on the Settings tab. Nothing is migrated.
+* **Process supervision, the embedded PostgreSQL and the LabNet runner come
+  from Maven Central.** They are `com.raposza:raposza-runtime` 0.8.0 and
+  `com.raposza:raposza-labnet` 0.4.0, released from their own repositories,
+  <https://github.com/raposza/runtime> and <https://github.com/raposza/labnet>.
+  `platform/raposza-runtime` is gone from this tree. The settings file's class
+  is `com.raposza.settings.RaposzaSettings` in the new module
+  `platform/raposza-settings`, and it reads the same file at the same path.
+  `docs/security-review.md` section 9.
+
 ## 0.7.0 - 2026-12-05
 
 * **The release is built with Maven 3.9.16.** `.github/workflows/release.yml`

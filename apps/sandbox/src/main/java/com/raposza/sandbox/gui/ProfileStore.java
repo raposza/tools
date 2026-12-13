@@ -5,7 +5,7 @@ package com.raposza.sandbox.gui;
 import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 
 import java.io.IOException;
 import java.io.InputStream;

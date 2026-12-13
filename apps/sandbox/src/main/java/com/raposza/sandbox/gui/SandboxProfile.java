@@ -4,9 +4,9 @@ package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.localnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetPorts;
 import com.raposza.runtime.port.PortClass;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.app.AuthSettings;
 import com.raposza.sandbox.app.SandboxOptions;
 

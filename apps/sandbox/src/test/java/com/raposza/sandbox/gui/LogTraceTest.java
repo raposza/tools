@@ -95,8 +95,8 @@ class LogTraceTest {
     void theWindowsOwnLinesPassThrough() {
         LogTrace trace = new LogTrace();
 
-        assertNull(LogTrace.strLevelOf("17:56:41  LocalNetND up in 76 seconds"));
-        assertTrue(trace.flagShow("17:56:41  LocalNetND up in 76 seconds"));
+        assertNull(LogTrace.strLevelOf("17:56:41  LabNet up in 76 seconds"));
+        assertTrue(trace.flagShow("17:56:41  LabNet up in 76 seconds"));
         assertTrue(trace.flagShow("connecting to app-user at 127.0.0.1:30020"));
         assertEquals("INFO", LogTrace.strLevelOf(STR_INFO));
         assertEquals("WARN", LogTrace.strLevelOf(STR_WARN));

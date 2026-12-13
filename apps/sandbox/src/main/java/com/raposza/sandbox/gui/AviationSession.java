@@ -7,7 +7,7 @@ import com.raposza.canton.install.DpmBundles;
 import com.raposza.canton.install.ToolchainRoots;
 import com.raposza.canton.install.VersionId;
 import com.raposza.canton.topology.StorageOverlay;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.app.AuthSettings;
 import com.raposza.sandbox.app.JwtMintProcess;
 import com.raposza.sandbox.app.DamlScriptRun;

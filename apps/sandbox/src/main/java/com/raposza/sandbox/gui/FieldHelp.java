@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.runtime.localnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetPorts;
 import com.raposza.runtime.port.PortClass;
 
 import java.awt.Cursor;
@@ -520,7 +520,7 @@ public final class FieldHelp {
                 "One directory per Splice version beneath it, each holding the"
                 + " unpacked release: <directory>/<version>/splice-node.\n\n"
                 + "Blank uses ~/.splice, or %USERPROFILE%\\.splice on Windows.\n\n"
-                + "A Splice install from this window lands here. LocalNetND's run"
+                + "A Splice install from this window lands here. LabNet's run"
                 + " directory stays in ~/.splice/native-localnet whatever this"
                 + " says.",
                 null, null);
@@ -609,12 +609,12 @@ public final class FieldHelp {
                 null, null);
 
         put(KEY_SET_PORT_POSTGRES,
-                "Default PostgreSQL port for a new stack; LocalNetND's PostgreSQL port.",
+                "Default PostgreSQL port for a new stack; LabNet's PostgreSQL port.",
                 "What the Sandbox form's PostgreSQL port row is pre-filled with"
                 + " when a version has no saved profile yet. On the Sandbox it is"
                 + " a DEFAULT, not a setting the stack reads - a profile that"
                 + " already has a number keeps it.\n\n"
-                + "LocalNetND HAS NO PROFILE, so on that topology this IS the port"
+                + "LabNet HAS NO PROFILE, so on that topology this IS the port"
                 + " its PostgreSQL listens on, from the next start.\n\n"
                 + "Required, " + PortClass.ADMIN.nLow() + "-"
                 + PortClass.ADMIN.nHigh() + " - an administrative port.",
@@ -642,11 +642,11 @@ public final class FieldHelp {
                 null, null);
 
         put(KEY_SET_PORT_FIRST,
-                "Default first stack port for a new stack; LocalNetND's first node port.",
+                "Default first stack port for a new stack; LabNet's first node port.",
                 "What the Sandbox form's first port row is pre-filled with when a"
                 + " version has no saved profile yet. The rest of a stack's ports"
                 + " are allocated upwards from whatever that row ends up holding.\n\n"
-                + "LocalNetND HAS NO PROFILE, so on that topology this IS the"
+                + "LabNet HAS NO PROFILE, so on that topology this IS the"
                 + " first port of its node block - sv, app-provider and app-user"
                 + " ten apart, then the sequencers, mediators, scan and the sv"
                 + " app, then PQS health, " + (LocalNetPorts.N_SPAN_NODE + 1)
@@ -658,14 +658,14 @@ public final class FieldHelp {
                 null, null);
 
         put(KEY_SET_PORT_UI_FIRST,
-                "First port of LocalNetND's web UIs.",
+                "First port of LabNet's web UIs.",
                 "The sv, app-provider and app-user web UIs listen on this port and"
                 + " the two " + LocalNetPorts.N_STRIDE_UI + " and "
                 + (2 * LocalNetPorts.N_STRIDE_UI) + " above it. When the window"
                 + " runs its own OpenID Provider, each start registers those"
                 + " origins there, so a moved block signs in without anything"
                 + " done by hand.\n\n"
-                + "LocalNetND only. The Sandbox serves no web UIs.\n\n"
+                + "LabNet only. The Sandbox serves no web UIs.\n\n"
                 + "Required, " + PortClass.UI.nLow() + "-"
                 + LocalNetPorts.N_PORT_UI_FIRST_MAX + ", so the block stays inside"
                 + " the 31xxx web UI ports.",

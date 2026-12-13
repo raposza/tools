@@ -17,7 +17,7 @@
     <parent>
         <groupId>com.raposza</groupId>
         <artifactId>raposza-platform</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
         <relativePath>../../platform/pom.xml</relativePath>
     </parent>
 
@@ -44,6 +44,20 @@
         <dependency>
             <groupId>com.raposza</groupId>
             <artifactId>raposza-canton</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Declared, not inherited: the window drives LabNet - LocalNetRunner,
+             LocalNetPorts, LocalNetUi and their siblings - in its own source.
+             From Maven Central since 2026-12-13; version managed in
+             platform/pom.xml. -->
+        <dependency>
+            <groupId>com.raposza</groupId>
+            <artifactId>raposza-labnet</artifactId>
+        </dependency>
+        <!-- Declared, not inherited: RaposzaSettings is named throughout. -->
+        <dependency>
+            <groupId>com.raposza</groupId>
+            <artifactId>raposza-settings</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- Arrived with GET /dars, 2026-10-07: LfReaderLoader
@@ -120,9 +134,9 @@
 
              IT IS RAPOSZA OIDC SINCE 2026-09-19 - D-774. It no longer
              orders the reactor, because it is not in this reactor: it is
-             resolved from the repository, and `raposza_oidc/build.sh` is
-             what puts it there. A build that cannot resolve it says so by
-             name. -->
+             resolved from Maven Central, where Raposza OIDC is released
+             from its own project, github.com/raposza/OIDC. A build that
+             cannot resolve it says so by name. -->
         <dependency>
             <groupId>com.raposza.oidc</groupId>
             <artifactId>raposza-oidc-server</artifactId>

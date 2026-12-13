@@ -14,7 +14,7 @@ the security model.
 | **Raposza Workbench** | Inspect and manipulate a ledger: schema, contracts, transactions, commands |
 | **Raposza Admin** | Topology and package vetting over the Canton admin API. Not an application of its own: `platform/raposza-admin` is the client and the Sandbox window's DARs tab is the surface |
 | **CaQL** | A shared language, not a tool. Seeding in Raposza Sandbox; query and write surface in Raposza Workbench |
-| **LocalNetND** | Not a product of its own: the Sandbox's second topology, a Splice LocalNet run natively - the vendor's bundle as ordinary JVM processes, with the web UIs served natively. The runner is `platform/raposza-runtime`'s `localnet` package |
+| **LabNet** | Not a product of its own: the Sandbox's second topology, a Splice LocalNet run natively - the vendor's bundle as ordinary JVM processes, with the web UIs served natively. Called LocalNetND until 0.8.0. The runner is `com.raposza:raposza-labnet`, from its own repository, <https://github.com/raposza/labnet> |
 
 ## Why this exists
 
@@ -94,8 +94,10 @@ snapshot can only be restored by the version that took it. Restoring a defined
 ledger environment is a supported workflow on that launcher, not on the default
 one.
 
-`raposza-runtime` holds process supervision, the embedded PostgreSQL server
-and the free-port guard. `raposza-canton` holds installations, configuration,
+`com.raposza:raposza-runtime`, from its own repository,
+<https://github.com/raposza/runtime>, holds process supervision, the embedded
+PostgreSQL server and the free-port guard; `raposza-settings` holds the
+settings file. `raposza-canton` holds installations, configuration,
 overlays, node launching, DARs and PQS. `raposza-sandbox` holds the stack
 itself: what a sandbox is and the order it starts in.
 

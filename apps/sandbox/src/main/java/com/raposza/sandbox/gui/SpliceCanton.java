@@ -4,7 +4,7 @@ package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.Edition;
-import com.raposza.runtime.localnet.SpliceInstallations;
+import com.raposza.labnet.SpliceInstallations;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -90,7 +90,7 @@ public final class SpliceCanton {
         if (strSplice == null)
             return new Choice(null, null, "no Splice bundle is selected", null);
         if (isBelowFloor(strSplice)) {
-            return new Choice(null, null, "LocalNetND runs Splice " + STR_SPLICE_MIN
+            return new Choice(null, null, "LabNet runs Splice " + STR_SPLICE_MIN
                     + " and later; " + strSplice + " is older. Install Splice " + STR_SPLICE_MIN
                     + " or newer.", null);
         }

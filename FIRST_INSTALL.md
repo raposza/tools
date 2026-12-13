@@ -10,7 +10,7 @@ From a clean machine to a running Sandbox and Workbench. You install Java and do
 | Java | 21 or newer |
 | Daml SDK | 3.6.3 |
 | Splice | 0.9.4 |
-| Raposza | 0.7.0 |
+| Raposza | 0.8.0 |
 
 Linux commands run in a shell; Windows commands run in PowerShell. Nothing asks for administrator rights, on either platform.
 
@@ -43,7 +43,7 @@ java -version
 
 ## 2. Download Raposza
 
-Download 3 files: `sandbox-0.7.0-app.jar`, `workbench-0.7.0-app.jar` and `SHA256SUMS` from the [Raposza 0.7.0 release](https://github.com/raposza/tools/releases/tag/v0.7.0) into your Downloads folder.
+Download 3 files: `sandbox-0.8.0-app.jar`, `workbench-0.8.0-app.jar` and `SHA256SUMS` from the [Raposza 0.8.0 release](https://github.com/raposza/tools/releases/tag/v0.8.0) into your Downloads folder.
 
 On Windows, Edge warns about each jar: choose **Keep file**.
 
@@ -73,14 +73,14 @@ Linux:
 
 ```
 cd ~/Downloads
-java -jar sandbox-0.7.0-app.jar
+java -jar sandbox-0.8.0-app.jar
 ```
 
 Windows - PowerShell:
 
 ```
 cd $env:USERPROFILE\Downloads
-java -jar sandbox-0.7.0-app.jar
+java -jar sandbox-0.8.0-app.jar
 ```
 
 1. Choose **Single participant**.
@@ -108,14 +108,14 @@ Linux:
 
 ```
 cd ~/Downloads
-java -jar workbench-0.7.0-app.jar
+java -jar workbench-0.8.0-app.jar
 ```
 
 Windows - PowerShell:
 
 ```
 cd $env:USERPROFILE\Downloads
-java -jar workbench-0.7.0-app.jar
+java -jar workbench-0.8.0-app.jar
 ```
 
 1. Choose **a local Sandbox**, leave the default port and press **OK**. It takes a few seconds for the data to load.
@@ -126,22 +126,20 @@ java -jar workbench-0.7.0-app.jar
 
 ---
 
-## 5. Start Sandbox with LocalNetND
-
-ND = No Docker
+## 5. Start Sandbox with LabNet
 
 Prerequisite: DPM must be installed. See [3. Start the Sandbox with one participant](#3-start-the-sandbox-with-one-participant).
 
 1. Close both windows.
 2. Start the Sandbox again, as in step 3. The check does not come up again.
-3. Choose **LocalNetND**.
+3. Choose **LabNet**.
 4. The **Splice** box is empty. Press **Install** beside it. The **Install Splice** dialog takes a moment to load the Splice versions; it lists 0.8 and later.
 5. Press **Install** on 0.9.4, about 800 MB. The dialog closes when Splice is installed, and the **Splice** box shows the version.
 
    Splice 0.9.4 runs on the Canton 3.6 that DPM installed in step 3. A Splice version whose Canton line is not installed offers it when it starts: **Download** installs it through DPM, **Install from file...** from a DPM archive.
 6. Open the **Settings** tab and press **Create Pharma test data**.
 
-   The Sandbox builds the test fixture and starts LocalNetND with the Pharma data.
+   The Sandbox builds the test fixture and starts LabNet with the Pharma data.
 7. Wait until the log says `HH:mm:ss  Pharma data created, system running`.
 
 Start the Workbench again, in a second terminal or PowerShell window.
@@ -150,14 +148,14 @@ Linux:
 
 ```
 cd ~/Downloads
-java -jar workbench-0.7.0-app.jar
+java -jar workbench-0.8.0-app.jar
 ```
 
 Windows - PowerShell:
 
 ```
 cd $env:USERPROFILE\Downloads
-java -jar workbench-0.7.0-app.jar
+java -jar workbench-0.8.0-app.jar
 ```
 
 Connect as in step 4. It opens one tab per participant, `app-provider`, `app-user` and `sv`, and each tab shows what that participant sees.
@@ -169,6 +167,8 @@ Connect as in step 4. It opens one tab per participant, `app-provider`, `app-use
 Every Sandbox window writes one debug log with everything it does. The console prints its path when the window opens, as `debug log:`. The files are in `~/.raposza/logs` on Linux and `%APPDATA%\raposza\logs` on Windows; the newest ten are kept.
 
 Attach that file to a bug report at [github.com/raposza/tools/issues](https://github.com/raposza/tools/issues). It holds the Sandbox's test credentials and your proxy and Java environment variables as they are set; if a proxy password is among them, remove it before you send the file.
+
+Upgrading from 0.7.0 or earlier: a snapshot taken with it holds a PostgreSQL 14 database, and this release runs PostgreSQL 17. **Start** on such a snapshot says so and restores nothing. Delete the snapshot - right-click it in the list - and take it again; for the founding snapshot, press **Reset founding** on the **Settings** tab.
 
 ---
 

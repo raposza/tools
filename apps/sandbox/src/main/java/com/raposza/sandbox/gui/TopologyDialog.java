@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.runtime.localnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetPorts;
 import com.raposza.sandbox.app.DiscoveryDoc;
 
 import java.awt.Component;
@@ -91,7 +91,7 @@ final class TopologyDialog {
 
     private static final String STR_SINGLE = "Single participant";
 
-    private static final String STR_LOCALNET = "LocalNetND";
+    private static final String STR_LOCALNET = "LabNet";
 
     private static final String STR_ADVANCED = "Advanced";
 
@@ -104,9 +104,9 @@ final class TopologyDialog {
 
     private static final String STR_DETAIL =
             "Single participant - one Canton, one database, the released Sandbox.<br>"
-            + "LocalNetND - the Splice network natively: sv, app-provider and app-user.";
+            + "LabNet - the Splice network natively: sv, app-provider and app-user.";
 
-    private static final String STR_ROLES = "LocalNetND participants";
+    private static final String STR_ROLES = "LabNet participants";
 
     private static final String STR_ADD = "+";
 

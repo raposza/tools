@@ -13,8 +13,8 @@ import com.raposza.sandbox.app.PharmaFixture;
 import com.raposza.sandbox.app.PharmaLedger;
 import com.raposza.sandbox.app.PharmaOffer;
 import com.raposza.sandbox.app.PharmaStory;
-import com.raposza.runtime.localnet.SpliceInstallations;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.labnet.SpliceInstallations;
+import com.raposza.settings.RaposzaSettings;
 
 import java.awt.Component;
 import java.io.IOException;

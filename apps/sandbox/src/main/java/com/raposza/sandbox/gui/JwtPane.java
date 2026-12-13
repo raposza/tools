@@ -7,7 +7,7 @@ import com.raposza.sandbox.app.JwtMintProcess;
 import com.raposza.sandbox.app.AuthSettings;
 import com.raposza.sandbox.app.AuthStart;
 import com.raposza.jwt.TokenShape;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -388,7 +388,7 @@ public final class JwtPane extends JPanel {
                 + " has not answered "
                 + JwtMintProcess.STR_PATH_DISCOVERY + ", so the key set the"
                 + " participant would fetch is not known.\n\nStart it, or clear"
-                + " " + com.raposza.runtime.settings.RaposzaSettings.STR_KEY_URL_OIDC
+                + " " + com.raposza.settings.RaposzaSettings.STR_KEY_URL_OIDC
                 + " on the Settings tab to have this window run a provider of its"
                 + " own.";
     }

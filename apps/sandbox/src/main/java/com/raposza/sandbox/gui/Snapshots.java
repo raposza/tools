@@ -4,7 +4,8 @@ package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.runtime.db.SandboxPostgres;
+import com.raposza.settings.RaposzaSettings;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -498,6 +499,16 @@ public final class Snapshots {
         Path dirFrom = dirOf(strName).resolve(STR_DIR_DATA);
         if (!Files.isDirectory(dirFrom))
             throw new IllegalStateException("the snapshot " + strName + " has no cluster in it");
+        // BEFORE ANYTHING IS DELETED OR COPIED: a cluster another PostgreSQL
+        // major wrote is refused by raposza-runtime when it starts, and the
+        // run directory would have been replaced for nothing.
+        String strMajor = strMajorOther(dirFrom, SandboxPostgres.N_PG_MAJOR);
+        if (strMajor != null)
+            throw new IllegalStateException("The snapshot " + strName + " holds a cluster"
+                    + " PostgreSQL " + strMajor + " wrote, and this Sandbox runs PostgreSQL "
+                    + SandboxPostgres.N_PG_MAJOR + ", which does not open it. Nothing was"
+                    + " restored. Delete the snapshot - right-click it in the list - and take"
+                    + " it again.");
 
         deleteTree(dirData);
         try {
@@ -520,6 +531,39 @@ public final class Snapshots {
     public void delete(String strName) {
         requireName(strName);
         deleteTree(dirOf(strName));
+    }
+
+
+    /**
+     * WHETHER A CLUSTER IS ANOTHER POSTGRESQL MAJOR'S - his decision of
+     * 2026-12-13 (Q5). raposza-runtime 0.8.0 runs PostgreSQL 17 and refuses a
+     * data directory whose `PG_VERSION` names another major. A snapshot taken
+     * under Raposza 0.7.0 or earlier holds a PostgreSQL 14 cluster, and
+     * nothing migrates it: the user deletes it, and takes it again when it is
+     * wanted.
+     *
+     * @param dirData a cluster directory
+     * @param nMajor the major this Sandbox runs
+     * @return the version the cluster names when its major is another one;
+     *         null when it is the same, or the cluster names none - runtime
+     *         then answers for it with its own message
+     */
+    public static String strMajorOther(Path dirData, int nMajor) {
+        Path file = dirData.resolve(STR_FILE_PG_VERSION);
+        if (!Files.isRegularFile(file))
+            return null;
+        String strFound;
+        try {
+            strFound = Files.readString(file, StandardCharsets.US_ASCII).trim();
+        }
+        catch (IOException ex) {
+            return null;
+        }
+        if (strFound.isEmpty())
+            return null;
+        int idxDot = strFound.indexOf('.');
+        String strMajor = idxDot < 0 ? strFound : strFound.substring(0, idxDot);
+        return strMajor.equals(Integer.toString(nMajor)) ? null : strFound;
     }
 
 

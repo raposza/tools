@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.runtime.localnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetPorts;
 
 import org.junit.jupiter.api.Test;
 

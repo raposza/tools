@@ -16,8 +16,8 @@ Press **Start** and you get a running ledger with real data on it. Then look ins
 ## Sandbox — a ledger, one click away
 
 * **Single participant** — a Canton participant and its PostgreSQL, started as ordinary processes.
-* **LocalNetND** — a complete Splice LocalNet, with `sv`, `app-provider` and `app-user`, running natively. LocalNet, No Docker.
-* **Data from the first start** — the Aviation fixture on a single participant, and the Pharma fixture across two organizations on LocalNetND.
+* **LabNet** — a complete Splice LocalNet, with `sv`, `app-provider` and `app-user`, running natively. No Docker.
+* **Data from the first start** — the Aviation fixture on a single participant, and the Pharma fixture across two organizations on LabNet.
 * **Snapshots** — every start begins from a clean, known ledger. Save the state you want and return to it whenever you like.
 * **DARs under control** — upload, remove, vet and unvet, per participant.
 * **Authentication included** — Raposza OIDC, a local OpenID Provider, so authenticated ledgers and the Splice web UIs work from the start.
@@ -48,7 +48,7 @@ trainee = ALLOCATE PARTY "Trainee";
 AS <maintenance control> QUERY Main:Defect WHERE grounded = true;
 ```
 
-![CaQL on LocalNetND, Pharma fixture](docs/images/workbench-caql-pharma.png)
+![CaQL on LabNet, Pharma fixture](docs/images/workbench-caql-pharma.png)
 
 ---
 
@@ -71,7 +71,7 @@ AS <maintenance control> QUERY Main:Defect WHERE grounded = true;
 | [![What the Sandbox starts](docs/images/sandbox-topology.png)](docs/images/sandbox-topology.png)<br>Choose what to start | [![Connect to a local Sandbox](docs/images/workbench-connect.png)](docs/images/workbench-connect.png)<br>Connect to a local Sandbox |
 | [![The Aviation test fixture offered](docs/images/sandbox-fixture-prompt.png)](docs/images/sandbox-fixture-prompt.png)<br>Test data offered at start | [![A template seen on the ledger](docs/images/workbench-template-detail.png)](docs/images/workbench-template-detail.png)<br>A template as the ledger holds it |
 | [![DARs uploaded at start](docs/images/sandbox-dars.png)](docs/images/sandbox-dars.png)<br>DAR management | |
-| [![LocalNetND web UIs](docs/images/sandbox-oidc-web-uis.png)](docs/images/sandbox-oidc-web-uis.png)<br>The Splice web UIs, signed in | |
+| [![LabNet web UIs](docs/images/sandbox-oidc-web-uis.png)](docs/images/sandbox-oidc-web-uis.png)<br>The Splice web UIs, signed in | |
 
 ---
 

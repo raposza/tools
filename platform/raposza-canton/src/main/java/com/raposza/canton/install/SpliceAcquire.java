@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.canton.install;
 
-import com.raposza.runtime.localnet.SpliceCheck;
-import com.raposza.runtime.localnet.SpliceInstallations;
-import com.raposza.runtime.localnet.SpliceLaunch;
+import com.raposza.labnet.SpliceCheck;
+import com.raposza.labnet.SpliceInstallations;
+import com.raposza.labnet.SpliceLaunch;
 
 import java.io.IOException;
 import java.io.InputStream;

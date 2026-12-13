@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright (c) 2026 bentzn
+  SPDX-License-Identifier: Apache-2.0
+  Author Claude/bentzn
+  Generated 2026-12-13T18:27:07Z
+
+  The Raposza settings file as Raposza Tech reads and writes it:
+  RaposzaSettings. What was left of this reactor's raposza-runtime module
+  when that coordinate went to its own project on Maven Central -
+  com.raposza:raposza-runtime 0.8.0 - and its localnet package to
+  com.raposza:raposza-labnet 0.4.0, his decisions of 2026-12-13.
+
+  The root and the file are runtime's RaposzaHome, so Tech and LabNet read
+  the same file; the keys are this module's. It knows nothing about Canton
+  and nothing about LabNet, and the rule below holds that.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.raposza</groupId>
+        <artifactId>raposza-platform</artifactId>
+        <version>0.8.0</version>
+    </parent>
+
+    <artifactId>raposza-settings</artifactId>
+    <name>raposza-settings</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <!-- RaposzaHome for the root and the file, PortClass for the port
+             classes. Version managed in platform/pom.xml. -->
+        <dependency>
+            <groupId>com.raposza</groupId>
+            <artifactId>raposza-runtime</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>s2-settings-declares-nothing-above-it</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <searchTransitive>false</searchTransitive>
+                                    <excludes>
+                                        <exclude>com.raposza:raposza-canton</exclude>
+                                        <exclude>com.raposza:raposza-sandbox</exclude>
+                                        <exclude>com.raposza:raposza-labnet</exclude>
+                                    </excludes>
+                                    <message>S-2: raposza-settings sits directly above raposza-runtime and must not declare a dependency on raposza-canton, raposza-sandbox or raposza-labnet. It holds the settings file's keys and nothing that knows what Canton or a LabNet topology is.</message>
+                                </bannedDependencies>
+                            </rules>
+                            <fail>true</fail>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

@@ -7,8 +7,8 @@ import com.raposza.canton.pqs.PqsOAuth;
 import com.raposza.canton.pqs.PqsSpec;
 import com.raposza.canton.pqs.ScribeProcess;
 import com.raposza.runtime.db.PostgresCoordinates;
-import com.raposza.runtime.localnet.LocalNetPorts;
-import com.raposza.runtime.localnet.LocalNetSpec;
+import com.raposza.labnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetSpec;
 
 import java.nio.file.Path;
 import java.util.List;

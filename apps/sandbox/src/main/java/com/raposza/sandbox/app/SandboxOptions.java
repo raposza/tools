@@ -4,7 +4,7 @@ package com.raposza.sandbox.app;
 
 import com.raposza.canton.install.Edition;
 import com.raposza.canton.install.VersionId;
-import com.raposza.runtime.settings.RaposzaSettings;
+import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.SandboxStack;
 import com.raposza.sandbox.process.SandboxLauncher;
 

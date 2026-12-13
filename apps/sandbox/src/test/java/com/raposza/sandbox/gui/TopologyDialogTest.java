@@ -4,7 +4,7 @@ package com.raposza.sandbox.gui;
 
 import com.raposza.sandbox.app.DiscoveryDoc;
 
-import com.raposza.runtime.localnet.LocalNetPorts;
+import com.raposza.labnet.LocalNetPorts;
 
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
@@ -39,7 +39,7 @@ class TopologyDialogTest {
     @Test
     void answersMapToTheDiscoveryWords() {
         assertEquals(DiscoveryDoc.STR_TOPOLOGY_SANDBOX, TopologyDialog.strTopologyOf("Single participant"));
-        assertEquals(DiscoveryDoc.STR_TOPOLOGY_LOCALNET, TopologyDialog.strTopologyOf("LocalNetND"));
+        assertEquals(DiscoveryDoc.STR_TOPOLOGY_LOCALNET, TopologyDialog.strTopologyOf("LabNet"));
         // OK IS THE EXPANDED WINDOW'S ANSWER, and it starts the topology the
         // panel is about - his instruction of 2026-11-17.
         assertEquals(DiscoveryDoc.STR_TOPOLOGY_LOCALNET, TopologyDialog.strTopologyOf("OK"));
