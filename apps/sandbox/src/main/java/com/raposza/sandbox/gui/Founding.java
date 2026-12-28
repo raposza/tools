@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.canton.install.Edition;
-import com.raposza.canton.install.VersionId;
+import com.raposza.labnet.Snapshots;
+import com.raposza.runtime.install.Edition;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.labnet.LocalNetPorts;
 import com.raposza.runtime.db.SandboxPostgres;
 import com.raposza.settings.RaposzaSettings;
@@ -53,7 +54,7 @@ import java.util.Properties;
  * block, because the cluster persists the mediator's sequencer connection
  * (D-852).
  *
- * ON LOCALNETND IT IS THREE THINGS. The cluster was written by a Splice BUNDLE
+ * ON LABNET IT IS THREE THINGS. The cluster was written by a Splice BUNDLE
  * and a Canton JAR, both of which move independently, and Canton's topology
  * state names the ports it was founded on. A key missing any of the three
  * restores a cluster another generation wrote, and Canton discovers that some
@@ -127,7 +128,7 @@ public final class Founding {
 
 
     /**
-     * THE LOCALNETND KEY IS THREE THINGS - see the type comment for why each
+     * THE LABNET KEY IS THREE THINGS - see the type comment for why each
      * one is load-bearing.
      *
      * @param strBundle the Splice bundle version; never null or empty

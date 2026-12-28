@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.canton.install.Edition;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.Edition;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.settings.RaposzaSettings;
 
 import org.junit.jupiter.api.Test;

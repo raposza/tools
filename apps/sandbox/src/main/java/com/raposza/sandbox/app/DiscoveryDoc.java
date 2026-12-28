@@ -91,13 +91,16 @@ import java.util.Map;
  *        now; never null
  * @param strSnapshot the snapshot the running stack was restored from, or
  *        null when it started empty or nothing runs
+ * @param flagPreparing whether this start is still putting its test data on
+ *        the ledger
  *
  * Author Claude/bentzn
  */
 public record DiscoveryDoc(String strState, int nPortDiscovery, String strTopology,
         String strVersion, String strEdition, Path dirRun, Path fileLog,
         boolean flagProvider, String strProviderMode, Map<String, Object> mapProvider,
-        List<DiscoveryNode> lstNode, List<DiscoveryDar> lstDar, String strSnapshot) {
+        List<DiscoveryNode> lstNode, List<DiscoveryDar> lstDar, String strSnapshot,
+        boolean flagPreparing) {
 
     /**
      * COPIED AND MADE UNMODIFIABLE. A record holding a collection the caller
@@ -111,6 +114,16 @@ public record DiscoveryDoc(String strState, int nPortDiscovery, String strTopolo
                 : Collections.unmodifiableList(new ArrayList<>(lstNode));
         lstDar = lstDar == null ? List.of()
                 : Collections.unmodifiableList(new ArrayList<>(lstDar));
+    }
+
+
+    /** The document of a stack that puts nothing more on its ledger. */
+    public DiscoveryDoc(String strState, int nPortDiscovery, String strTopology,
+            String strVersion, String strEdition, Path dirRun, Path fileLog,
+            boolean flagProvider, String strProviderMode, Map<String, Object> mapProvider,
+            List<DiscoveryNode> lstNode, List<DiscoveryDar> lstDar, String strSnapshot) {
+        this(strState, nPortDiscovery, strTopology, strVersion, strEdition, dirRun, fileLog,
+                flagProvider, strProviderMode, mapProvider, lstNode, lstDar, strSnapshot, false);
     }
 
 
@@ -146,6 +159,13 @@ public record DiscoveryDoc(String strState, int nPortDiscovery, String strTopolo
     public static final String STR_KEY_SCHEMA = "schema";
 
     public static final String STR_KEY_STATE = "state";
+
+    /**
+     * WHETHER THE LEDGER HOLDS WHAT THE START PUTS ON IT. `state` is RUNNING
+     * before the test data is created, so a consumer that reads the ledger as
+     * soon as it runs would read half of it.
+     */
+    public static final String STR_KEY_READY = "ready";
 
     public static final String STR_KEY_DISCOVERY = "discovery";
 
@@ -212,6 +232,7 @@ public record DiscoveryDoc(String strState, int nPortDiscovery, String strTopolo
         mapOut.put(STR_KEY_PRODUCT, STR_PRODUCT);
         mapOut.put(STR_KEY_SCHEMA, Integer.valueOf(N_SCHEMA));
         mapOut.put(STR_KEY_STATE, strState == null ? "UNKNOWN" : strState);
+        mapOut.put(STR_KEY_READY, Boolean.valueOf(flagRunning() && !flagPreparing));
         put(mapOut, STR_KEY_TOPOLOGY, strTopology);
 
         Map<String, Object> mapDiscovery = new LinkedHashMap<>();

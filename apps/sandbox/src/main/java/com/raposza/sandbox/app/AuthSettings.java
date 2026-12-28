@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.app;
 
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.canton.topology.AuthOverlay;
 import com.raposza.jwt.AuthPlan;
 import com.raposza.jwt.TokenShape;

@@ -15,7 +15,8 @@ package com.raposza.api.profile;
  * @param strScope default scope for a scope-based token, null for none
  * @param strAudience default audience for an audience-based token, null for none
  * @param mode whether submission is permitted
- * @param strColour hex colour of the status bar, e.g. "#2e7d32"
+ * @param strColour hex colour of the status bar, e.g. "#2e7d32", null for the
+ *        one the application paints for the mode
  *
  * Author Claude/bentzn
  */

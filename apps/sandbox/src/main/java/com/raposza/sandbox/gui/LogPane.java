@@ -210,8 +210,11 @@ public final class LogPane extends JPanel {
         });
 
         JButton btnCopy = new JButton("Copy");
+        // WHAT IS COPIED IS WHAT IS SENT: without the proxy's login and the
+        // passwords of JVM options - LogSecrets.
         btnCopy.addActionListener(evt -> Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(areaLog.getText()), null));
+                .setContents(new StringSelection(LogScrub.strScrubLogins(areaLog.getText())),
+                        null));
 
         // ASKED FIRST, AND ONLY HERE. For postgres, PQS and the JSON API this
         // pane is the ONLY copy of the run - nothing writes a file - so a

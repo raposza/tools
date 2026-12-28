@@ -1,9 +1,9 @@
 <!-- Copyright (c) 2026 bentzn -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- Author Claude/bentzn  Generated 2026-10-16T08:55:00Z  Updated 2026-10-26T18:45:00Z -->
-# Raposza Tools 0.8.0 — skill document for an AI assistant
+<!-- Author Claude/bentzn  Generated 2026-10-16T08:55:00Z  Updated 2026-12-28T20:04:29Z -->
+# Raposza Tools 0.8.1 — skill document for an AI assistant
 
-This document is written for an AI assistant, such as Claude, that guides a person through installing and using Raposza Sandbox and Raposza Workbench. It replaces the READMEs for that purpose. Everything here describes Raposza Tools 0.8.0, the release at <https://github.com/raposza/tools/releases/tag/v0.8.0>.
+This document is written for an AI assistant, such as Claude, that guides a person through installing and using Raposza Sandbox and Raposza Workbench. It replaces the READMEs for that purpose. Everything here describes Raposza Tools 0.8.1, the release at <https://github.com/raposza/tools/releases/tag/v0.8.1>.
 
 ---
 
@@ -11,7 +11,7 @@ This document is written for an AI assistant, such as Claude, that guides a pers
 
 * **Start with section 1, every time: give the person the choice, and recommend path A.** Path A is clone the source, audit it, build it locally, run. Path B is download the released jars and run. Recommend A before anything else, and most of all when the person is on a restricted computer in a corporate network: security is a high priority for Raposza. Say why in one or two sentences (section 1), then let the person choose, and follow the path they choose without arguing it again.
 * **Ask before you guide.** You need to know the operating system (Linux or Windows), whether the machine may reach the internet (GitHub, Maven Central, `get.digitalasset.com`), whether Java 21 or newer is installed and whether it is an OpenJDK build - a commercial Oracle JDK and GraalVM cannot run Canton 3.x - and whether corporate policy restricts what may be downloaded or run.
-* **Do not invent.** Every argument, button, tab, path and port in this document was read from the 0.8.0 source. If the person asks for something not described here, say so. Do not guess a flag or a menu item. The source tree is the authority: point to the file that settles the question.
+* **Do not invent.** Every argument, button, tab, path and port in this document was read from the 0.8.1 source. If the person asks for something not described here, say so. Do not guess a flag or a menu item. The source tree is the authority: point to the file that settles the question.
 * **One step at a time.** Give one command or one action, then wait for the result. On Linux commands run in a shell; on Windows they run in PowerShell. Nothing in Raposza needs administrator rights.
 * **Ask for evidence.** When something fails, ask for the exact text: the terminal output, or the window's **Debug** tab (section 4.9). The Sandbox reports what it is doing in its log, line by line.
 * **Say what the person is exposing.** Raposza is developer tooling for one workstation and is not hardened (section 12). Before the person runs it on a shared machine, make sure they have read that section.
@@ -46,10 +46,10 @@ The build fetches its dependencies and plugins from Maven Central, so it needs a
 ```
 git clone https://github.com/raposza/tools.git
 cd tools
-git checkout v0.8.0
+git checkout v0.8.1
 ```
 
-The Sandbox embeds a second product, **Raposza OIDC**, the local OpenID Provider. Its source is a separate repository, <https://github.com/raposza/OIDC>. Tools 0.8.0 uses Raposza OIDC **0.5.1**, the value of `raposza.oidc.version` in `platform/pom.xml`. A plain Tools build takes that jar from Maven Central. To audit and build it as well, clone that repository, check out the tag for 0.5.1 and follow its own build instructions. Installing it into the local Maven repository (`mvn install`) makes the Tools build below use that build instead of the copy from Central.
+The Sandbox embeds a second product, **Raposza OIDC**, the local OpenID Provider. Its source is a separate repository, <https://github.com/raposza/OIDC>. Tools 0.8.1 uses Raposza OIDC **0.5.1**, the value of `raposza.oidc.version` in `platform/pom.xml`. A plain Tools build takes that jar from Maven Central. To audit and build it as well, clone that repository, check out the tag for 0.5.1 and follow its own build instructions. Installing it into the local Maven repository (`mvn install`) makes the Tools build below use that build instead of the copy from Central.
 
 ### 1.3 Path A - what to audit
 
@@ -58,12 +58,12 @@ Suggest the person, or their security team, read at least:
 * `SECURITY.md` — the reporting channel and the short statement of the security model.
 * `docs/security-review.md` — the posture document. It covers what executes, what is downloaded and how its integrity is checked, what listens on which interface with which authentication, what is written to disk, what key material is held, what leaves the machine, and the known limitations. It is a review by the authors, not a third-party audit, and says so.
 * Every `pom.xml` — the dependencies and plugins, and the `supply-chain` enforcer rules in `platform/pom.xml`.
-* The shell scripts at the root: `build.sh`, `test.sh`, `run-sandbox.sh`, `run.sh`, `clean.sh`.
+* The shell scripts at the root: `build.sh`, `test.sh`, `run-sandbox.sh`, `run-workbench.sh`, `clean.sh`.
 * `.github/workflows/release.yml` — how the published jars are built.
 
 Points an auditor will want to know (all from `docs/security-review.md`):
 
-* **At run time only the Sandbox downloads, and only when the person presses a button.** It can fetch DPM, a Daml SDK, Canton components and Splice bundles from Digital Asset and GitHub. These downloads are checked by TLS only, and then executed. On a locked-down machine, the person can provide DPM and Splice themselves (sections 4.4 and 4.5).
+* **At run time only the Sandbox downloads, and only when the person presses a button.** It can fetch DPM, a Daml SDK, Canton components and Splice bundles from Digital Asset and GitHub, and on **Start** the DARs, jars and web roots a description file names by Maven coordinate (section 4.12). These downloads are checked by TLS only, and then executed. On a locked-down machine, the person can provide DPM and Splice themselves (sections 4.4 and 4.5).
 * **The Workbench downloads nothing and listens on nothing.**
 * **Everything the Sandbox serves is bound to `127.0.0.1`**, except a Canton **2.x** participant's Ledger API and Admin API, which bind every interface (section 12).
 
@@ -86,20 +86,20 @@ mvn install -Papp
 `build.sh` is `mvn install -DskipTests`. `test.sh` is `mvn install -Papp`, plus a check that every module with tests actually ran them. The suite is headless and needs no Canton. `-Papp` builds the two application jars, which carry their dependencies:
 
 ```
-apps/sandbox/target/sandbox-0.8.0-app.jar
-apps/workbench/target/workbench-0.8.0-app.jar
+apps/sandbox/target/sandbox-0.8.1-app.jar
+apps/workbench/target/workbench-0.8.1-app.jar
 ```
 
-From here on, wherever this document says `sandbox-0.8.0-app.jar` or `workbench-0.8.0-app.jar`, use these files.
+From here on, wherever this document says `sandbox-0.8.1-app.jar` or `workbench-0.8.1-app.jar`, use these files.
 
 ### 1.5 Path A - run
 
-Section 3. On Linux the repository root also has launchers: `./run-sandbox.sh` (the Sandbox) and `./run.sh` (the Workbench). `--build` as the FIRST argument rebuilds the jar first; everything after it is passed through. Without `--build` they start the jar already built, which does not change when the sources change.
+Section 3. On Linux the repository root also has launchers: `./run-sandbox.sh` (the Sandbox) and `./run-workbench.sh` (the Workbench). `--build` as the FIRST argument rebuilds the jar first; everything after it is passed through. Without `--build` they start the jar already built, which does not change when the sources change.
 
 ### 1.6 Path B - download and run
 
 1. Verify Java: `java -version` must show 21 or newer, and it must be an OpenJDK build. Eclipse Temurin is available from <https://adoptium.net/>, and Oracle's own OpenJDK build from <https://jdk.java.net/> is one too. A commercial Oracle JDK does not work: on it, Canton 3.x fails every transaction with `JCE cannot authenticate the provider BC`, because Oracle's JDK requires a signed cryptography provider and the Canton jar is not signed. GraalVM does not run Canton 3.x either.
-2. Download 3 files, `sandbox-0.8.0-app.jar`, `workbench-0.8.0-app.jar` and `SHA256SUMS`, from <https://github.com/raposza/tools/releases/tag/v0.8.0> into the Downloads folder. On Windows, Edge warns about each jar: choose **Keep file**.
+2. Download 3 files, `sandbox-0.8.1-app.jar`, `workbench-0.8.1-app.jar` and `SHA256SUMS`, from <https://github.com/raposza/tools/releases/tag/v0.8.1> into the Downloads folder. On Windows, Edge warns about each jar: choose **Keep file**.
 3. Check the hashes. Both jars must report `OK`.
 
 Linux:
@@ -124,14 +124,14 @@ Then run them: section 3.
 
 | | |
 | --- | --- |
-| **Raposza Sandbox** | Starts a local Canton development stack as ordinary operating-system processes: no Docker, no containers. Two topologies: **Single participant** (one Canton participant with its sequencer and mediator, and an embedded PostgreSQL) and **LabNet** (a complete Splice LocalNet, run natively: `sv`, `app-provider` and `app-user`). LabNet was called LocalNetND until 0.8.0. A window by default, or the terminal with `--cli`. |
+| **Raposza Sandbox** | Starts a local Canton development stack as ordinary operating-system processes: no Docker, no containers. Two topologies: **Single participant** (one Canton participant with its sequencer and mediator, and an embedded PostgreSQL) and **LabNet** (a complete Splice LocalNet, run natively: `sv`, `app-provider` and `app-user`, or other participants the person names). It also runs the person's own application servers and web fronts on the stack (section 4.12). A window by default, or the terminal with `--cli`. |
 | **Raposza Workbench** | Connects to a participant and shows what is on the ledger: parties, users, packages, templates, contracts and transactions, with real field names read from the participant's Daml-LF (no codegen). One tab per participant. Its **CaQL** tab runs CaQL statements against the ledger. It also runs CaQL scripts headless. |
 | **CaQL** | Raposza's statement language for a Canton ledger: allocate parties, create users, create contracts, exercise choices, query with `WHERE`. Not Daml and not a Daml Script: no SDK, no DAR, no compile step. Section 9 is the complete reference. |
 | **Raposza OIDC** | A local OpenID Provider the Sandbox starts and stops itself, so authenticated ledgers and the Splice web UIs work from the first start. Its own repository, <https://github.com/raposza/OIDC>. |
 
 Canton, the Daml SDK, DPM and Splice are Digital Asset's. Raposza does not redistribute them: the person obtains them, and the Sandbox can install them from its window.
 
-This release is tested with Java 21 or newer, Daml SDK 3.6.0, and Splice 0.8.3 and 0.9.1. What is supported on which Canton line - 2.8, 2.9, 2.10, 3.4 and 3.5 - is the table in `README_LONG_TIME.md`. The default line is 3.5.
+This release is tested with Java 21 or newer, Daml SDK 3.8.1 and Splice 0.11.0. What is supported on which Canton line, from 2.8 on, is the table in `README_LONG_TIME.md`. The default line is 3.5.
 
 ---
 
@@ -140,8 +140,8 @@ This release is tested with Java 21 or newer, Daml SDK 3.6.0, and Splice 0.8.3 a
 Linux and Windows, from the folder holding the jars - `apps/sandbox/target` and `apps/workbench/target` on path A, the Downloads folder on path B:
 
 ```
-java -jar sandbox-0.8.0-app.jar
-java -jar workbench-0.8.0-app.jar
+java -jar sandbox-0.8.1-app.jar
+java -jar workbench-0.8.1-app.jar
 ```
 
 Each in its own terminal or PowerShell window. Arguments go after the jar name (sections 5 and 7).
@@ -152,7 +152,14 @@ Each in its own terminal or PowerShell window. Arguments go after the jar name (
 
 ### 4.1 The first question
 
-The window opens with **What should this Sandbox start?**: **Single participant** ("one Canton, one database, the released Sandbox") or **LabNet** ("the Splice network natively: sv, app-provider and app-user"). Neither is preselected. The choice holds until the window is closed; to switch, close the window and start it again.
+The window opens with **What should this Sandbox start?**. Nothing is preselected:
+
+* **Single participant** — one Canton, one database.
+* **LabNet** — the Splice network natively: `sv`, `app-provider` and `app-user`.
+* **Advanced** — LabNet with a list of participants: **+** names another, which joins with its own validator and databases, and **-** removes one. The SV cannot be removed. Up to 23. **OK** starts the window on that list, **Cancel** goes back. The Pharma test data is offered on the standard three only.
+* **Open description...** — LabNet with the participants, DARs, users, application servers and web fronts of a `*.labnet.json` file (section 4.12).
+
+The choice holds until the window is closed; to switch, close the window and start it again.
 
 **On a first start, the machine check comes next.** A first start is one with no settings file or no Raposza directory. The dialog opens with **First start - this is what Raposza found on this machine.** and lists DPM and the Daml Assistant (launcher, directory and where it comes from, SDKs), Splice (the directory, and per version the Canton it starts on or what it needs), installations elsewhere that the window does not use, the `java` on `PATH` the Sandbox starts Canton with, and **Can start now** for the Sandbox and LabNet. It offers only what is missing: **Download DPM** and **Install DPM from file...** when there is no DPM, **Install Splice...** on LabNet when no Splice 0.8 or later is installed, **Use the one found** when an installation elsewhere has what the one in use lacks, and **Close**. After a DPM install the fixture offer does not follow; the fixtures are on the Settings tab. **Check this machine** on the Settings tab shows the same dialog at any time.
 
@@ -185,9 +192,9 @@ Rows that do not apply to the selected mode are hidden.
 
 **The buttons.** **Start**, **Stop**, **Reset** and **Save snapshot**. Section 4.6 and 4.8.
 
-**The lamps.** Single participant: **PostgreSQL**, **Participant**, **JSON API**, **PQS**, **OIDC**, and **Test fixture** while a fixture runs. LabNet: **PostgreSQL**, **Splice**, **Web**, **PQS**, **OIDC**. Clicking **Participant** shows the exact command line the participant was started with, with **Copy**; clicking **PQS** shows scribe's.
+**The lamps.** Single participant: **PostgreSQL**, **Participant**, **JSON API** (Canton 2.x only), **PQS**, **OIDC**, **AppSrv**, **Web**. LabNet: **PostgreSQL**, **Splice** (its own web pages included), **PQS**, **OIDC**, **AppSrv**, **Web**. On both, **Test fixture** while a fixture runs. **AppSrv** is the application servers of the description file and **Web** its web fronts (section 4.12); grey means it has none. A lamp is blue when its turn has not come, amber while it starts, green only when what it names serves, and red when it should serve and does not. Clicking **Participant** shows the exact command line the participant was started with, with **Copy**; clicking **PQS** shows scribe's.
 
-**The status table.** While a stack runs: every port, every JDBC URL, user and password, the participant id and the path of the status file. **Clicking a row copies its value** to the clipboard.
+**The status table.** While a stack runs: every port, every JDBC URL, user and password, the participant id, the path of the status file, and the URL of each web front as `web. ` and its name. **Clicking a row copies its value** to the clipboard.
 
 **The footer.** The last thing that happened, and on the right the stack's state.
 
@@ -202,14 +209,14 @@ Rows that do not apply to the selected mode are hidden.
 ### 4.5 Getting Splice — LabNet
 
 * LabNet needs DPM too. Without it a banner at the top says "No Canton found. Raposza can install the Digital Asset Package Manager and the newest Canton it publishes." with **Install**.
-* **Install** beside the **Splice** box opens **Install Splice**: every published Splice version from 0.8 on, newest first, with its size (around 800 MB down, 1.5 GB on disk) and what is already installed marked. 0.8 is the lowest LabNet runs. With downloads blocked the dialog says why the list could not be read. "Loading the Splice versions. Give it a moment." while it reads them. A row's **Install** downloads that version into the Splice directory; the dialog closes when it is installed.
+* **Install** beside the **Splice** box opens **Install Splice**: every published Splice version from 0.8 on, newest first, with its size (800 MB to 1 GB down, 1.5 GB or more on disk) and what is already installed marked. 0.8 is the lowest LabNet runs. With downloads blocked the dialog says why the list could not be read. "Loading the Splice versions. Give it a moment." while it reads them. A row's **Install** downloads that version into the Splice directory; the dialog closes when it is installed.
 * **A Splice version already downloaded as a tar.gz file:** **Install from file...** in the same dialog. The file must keep the vendor's name, `<version>_splice-node.tar.gz`; a file named otherwise is refused, because the version is read from the name.
 * **Splice bundles already unpacked somewhere else:** set **Splice directory** on the Settings tab: `<directory>/<version>/splice-node`.
 * **The Canton a Splice version runs on** is read from the bundle: the newest installed patch of the Canton line the release names. Splice 0.9.4 names Canton 3.6.4 and runs on 3.6.3 when that is the newest 3.6 installed. The console and the debug log say which one, as `Splice 0.9.4 on Canton 3.6.3 open-source - released on 3.6.4; the newest 3.6 installed.` When no Canton of the line is installed, Start offers one: **Download** installs the newest Daml SDK of that line through DPM, and DPM first if it is missing; **Install from file...** takes a DPM archive of that line.
 
 ### 4.6 Starting and stopping
 
-* **Start** starts the stack. The lamps turn green as the parts come up; the log says `Sandbox started in`, followed by the number of seconds. **Stop** asks **Stop the sandbox?**; during a start it asks **Cancel the start and take down what is up?**
+* **Start** starts the stack. The lamps turn green as the parts come up. When everything serves, the application servers and web fronts of the description file included, the log says `Sandbox started in`, or `LabNet up in`, and the time. When something did not come up, that line is missing and the log says what. **Stop** asks **Stop the sandbox?**; during a start it asks **Cancel the start and take down what is up?**
 * The form is disabled while a stack is up.
 * Closing the window stops the stack first: **The sandbox is running. Stop it and close?**, or during a start **A start is in progress. Cancel it and close?**
 * The window publishes what it runs on `127.0.0.1:32001` for the Workbench and for scripts (section 8.1). It answers from the moment the window opens, saying `STOPPED` until a stack runs.
@@ -226,7 +233,7 @@ Rows that do not apply to the selected mode are hidden.
 
 * **Save snapshot** stops the stack and saves its state under a name. The window may not respond until the copy is done; wait for it.
 * **Snapshots** lists the saved states, with `(none - empty ledger)` at the top. Select one and press **Start** to start from it. Right-click one for **Delete snapshot**.
-* **A snapshot taken with Raposza 0.7.0 or earlier is refused**: it holds a PostgreSQL 14 cluster, and 0.8.0 runs PostgreSQL 17. Start says so and restores nothing. Delete it and take it again; for the founding snapshot, press **Reset founding** on the Settings tab. Nothing is migrated.
+* **A snapshot taken with Raposza 0.7.0 or earlier is refused**: it holds a PostgreSQL 14 cluster, and this release runs PostgreSQL 17. Start says so and restores nothing. Delete it and take it again; for the founding snapshot, press **Reset founding** on the Settings tab. Nothing is migrated.
 * **Reset** asks "Reset stops the sandbox and starts it again. Everything the running ledger holds is discarded.", then starts again from the snapshot selected in **Snapshots**, or from an empty ledger when `(none - empty ledger)` is selected.
 * Snapshots belong to the version that took them. There is no cross-version restore.
 
@@ -234,23 +241,27 @@ Rows that do not apply to the selected mode are hidden.
 
 **Debug** — one log per process: single participant **PostGres**, **Participant**, **PQS**, **OIDC**; LabNet **PostGres**, **Canton**, **Splice**, **Web**, **PQS**, **OIDC**. Every log has **Follow**, **Wrap**, **Copy** and **Clear**. Ask for these when something fails.
 
-**JSON API** — single participant only. The HTTP JSON Ledger API's port, **Check** (a TCP connect: is anything listening) and its log. On 3.x it is the participant's own API and the log stays empty; on 2.x it is a separate process and the log is its own.
+**JSON API** — single participant on Canton 2.x only, where the HTTP JSON API is a separate process: its port, **Check** (a TCP connect: is anything listening) and its log. On 3.x the participant serves the HTTP JSON Ledger API itself and there is no such tab.
 
 **DARs** — single participant: two tabs.
 
 * **Store**: the `*.dar` files in `<run directory>/dars`, with file, package, version and the first twelve characters of the package id. The ticked ones are uploaded at the next **Start**. **All**, **None**, **Import...** (copies a DAR of the person's own into the store; it refuses a DAR whose manifest cannot be read, a package id already in the store under another file name, and never overwrites a different file of the same name), **Refresh**.
 * **Participant**: what the running participant holds, in the participant's own columns, plus **Vetted** (`?` when it cannot be read). **Upload DAR**, **Remove DAR** (asks first), **Vet**, **Unvet**, **Refresh**. These act on the running participant over its Admin API.
 
-LabNet: one tab per participant, `app-provider`, `app-user` and `sv`, each like **Participant** above.
+LabNet: one tab per participant, the SV last, each like **Participant** above.
 
-**Web** — **Endpoints**: the table "Web pages and endpoints", with name, node and URL — each participant's **JSON Ledger API**, the Splice web UIs on LabNet (section 8.6) and the RAWAR pages (section 8.5) on both topologies. **Clicking a row copies its URL**; paste it into a browser. **Open** is disabled. **Refresh** re-reads the list. **Log**: one line per request to those pages; **Hide repeats** hides a page that keeps polling.
+**Web** — **Endpoints**: the table "Web pages and endpoints", with name, node, user and URL — the web fronts of the description file first (section 4.12), each participant's **JSON Ledger API**, and the Splice web UIs on LabNet (section 8.5). **Clicking a row copies its URL**, a click on the user copies the user; paste it into a browser. Every page asks for LabNet's login: the user is the row's, the password `web.login.password` in the status table on the Sandbox tab. **Open** is disabled. **Refresh** re-reads the list. **Log**: one line per request to those pages; **Hide repeats** hides a page that keeps polling.
 
 **OIDC** — two tabs.
 
 * **Provider**, with two tabs. **Service**: whether the provider is up, **Swagger** (copies the URL of the provider's API page, `http://127.0.0.1:32002/swagger-ui.html` by default, and opens it in a browser: every endpoint, with runnable examples), **External OIDC url** with **Apply** (section 8.4), a **User** box filled from the participant's own users with **Refresh users**, **Mint JWT** (a token for that user, shown below it and copied to the clipboard; it lasts 24 h, or less where an older Canton caps it), and **Audience** with **Copy**. Against an external provider **Swagger** reads **Open provider**. **Access log** shows every request to the provider, with the origin and the CORS verdict of a cross-origin one. Mint JWT and Refresh users are off against an external provider, because they use Raposza OIDC's own `/mint.txt`.
 * **Users**: everyone who can sign in at the provider, with **Username**, **Node** and **Password**. The window registers them: on LabNet each role's users at every start; on a single participant every ledger user, after the fixture and every 3 s. The password is read from the provider's `users.json` — `123456` for the users the window registers — or `not readable`. A user the window did not register, such as one added through the provider's own pages, shows node `-`. It re-reads every 3 s; there is no Refresh button.
 
+**Apps** — the person's own application servers, on both topologies. Section 4.12.
+
 **Settings** — section 4.10.
+
+**The gear** to the right of the tabs opens the UI settings. **UI scale**: `Automatic`, which is the desktop's own, or 100 to 300 %. **OK** rescales the window at once. The Workbench has the same gear and the same value, and takes a change made here at its next start.
 
 ### 4.10 The Settings tab
 
@@ -260,7 +271,6 @@ Global settings, not per version. Edits save themselves 600 ms after the last ke
 | --- | --- | --- | --- |
 | Directory | Raposza directory | `dir.home` | `~/.raposza`, `%APPDATA%\raposza` |
 | Ports and defaults | Discovery port | `port.discovery` | 32001 |
-| | RAWAR port | `port.rawar` | 31100 |
 | | JWT mint port | `port.mint` | 32002 |
 | | PostgreSQL port | `default.port.postgres` | 32101 |
 | | First stack port | `default.port.first` | 30010 |
@@ -273,6 +283,7 @@ Global settings, not per version. Edits save themselves 600 ms after the last ke
 | | DPM directory | `dir.dpm` | `DPM_HOME`, then the root of `dpm` on `PATH`, else `~/.dpm` or `%APPDATA%\dpm` |
 | | Splice directory | `dir.splice` | `~/.splice` or `%USERPROFILE%\.splice` |
 | | PQS scribe.jar | `file.pqs` | blank: the DPM cache only |
+| Move to a server | LabNet only: Pack for a server..., Export description... (section 4.13) | | |
 
 What to know about them:
 
@@ -289,6 +300,21 @@ What to know about them:
 
 The form's values are remembered per version and edition, in `~/.raposza/profiles/` (`%APPDATA%\raposza\profiles` on Windows): written before a selection change, at Start, and at close. The run directory is `~/.raposza/sandbox/<version>-<edition>`, and the DAR store is its `dars` directory. Snapshots belong to the selected version. A control the selected version is known not to have is hidden; an unmeasured version keeps every control.
 
+### 4.12 Application servers, web fronts and the description file
+
+The **Apps** tab lists **Name**, **Unit**, **Jar**, **Port** and **State** of each application server: a runnable jar with a health path that answers 200 when it is up. With the stack stopped: **Add**, **Edit**, **Remove**, and **Open...** (use another description file). On LabNet, **Export description...** at the bottom of the Settings tab writes a copy. **Start** on the Sandbox tab starts them after the stack, each when the ones it links to answer. While the stack is up, **Start**, **Stop** and **Restart** on the Apps tab act on the selected application alone. Below the list is what the selected one printed; the console has it as `App <name>:`. The main log says `App servers up` and `Web fronts up`, or why not.
+
+What the tab edits is a **description file**, `<setup>.labnet.json`, and Start writes it. The window keeps its own in `setups` under the Raposza directory. The Sandbox tab shows the file's full path above **Start**, and the main log names it as `Description file <path>, sha256 <digest>` before the stack starts; `Written by this start:` before a second such line means Start wrote other bytes. A window's own file that states no application, web front or DAR is not named. A file edited outside the window while it is open is asked about at **Start**, at **Pack for a server...** and before an edit on the Apps tab: **Read it again** takes the change, **Overwrite it** loses it; one edited while the stack comes up is used as it is when the application servers start, and the main log says so. The same file describes a whole LabNet setup - participants, DARs, users, application servers and web fronts - and **Open description...** (section 4.1) starts it. `apps/sandbox/README.md`, "Application servers and the description file", has a complete example, what each key means, and every property an application is started with (`server.port`, `raposza.unit.ledger.*`, `raposza.unit.oidc.*`, `raposza.link.<name>.url`). Read it before writing a file for the person: an unknown key is refused.
+
+A web front is at `http://<host>.<domain>:31230`, the first web UI port + 230. It asks for LabNet's login, with a user of its own named as its `host`; the users are `login.<host>.user` in `~/.raposza/labnet/login.properties` (`%APPDATA%\raposza\labnet` on Windows), where **Start** adds the missing ones and changes none.
+
+### 4.13 From the Sandbox to a server
+
+On LabNet, on Linux: **Pack for a server...** at the bottom of the Settings tab writes the setup into one file, `labnet-<setup>.tar.gz`, about 1.6 GB, with every DAR, jar and web root the description file names, LabNet, Splice, Canton, the OpenID Provider and Java. The server needs no Maven and no Internet, and is Linux on the same processor. The ledger and the snapshots are not packed; the server founds its own network. No secret is packed, nor the login's users and password.
+
+* **DARs uploaded by hand** on the DARs tab are not in the description file. The window names them and asks **Pack without them?**. To take one along, name it in `dars` of its unit in the file, start on that file with **Open description...**, and pack again.
+* **On the server:** LabNet's guide, <https://github.com/raposza/labnet/blob/main/docs/workstation_to_server.md>, from its step 2 on: copying, DNS and the certificate, the account, settings and secrets, the first start, nginx, the service, a newer pack over an install. `labnet-<setup>/instructions.md` in the packed file has the steps for the setup that was packed. Read one of them before you give the person a command for the server.
+
 ---
 
 ## 5. Sandbox — the command line
@@ -296,12 +322,12 @@ The form's values are remembered per version and edition, in `~/.raposza/profile
 Without `--cli` the window opens, and every other argument pre-fills its form. With `--cli` the stack runs in the terminal, touches no window code, and Ctrl-C stops it. `--help` and `--list` print and stop either way.
 
 ```
-java -jar sandbox-0.8.0-app.jar --help
-java -jar sandbox-0.8.0-app.jar --list
-java -jar sandbox-0.8.0-app.jar --cli
-java -jar sandbox-0.8.0-app.jar --cli --canton 3.5.14
-java -jar sandbox-0.8.0-app.jar --cli --auth JWKS --discovery 32001
-java -jar sandbox-0.8.0-app.jar --cli --fixture --auth JWKS --discovery 32001
+java -jar sandbox-0.8.1-app.jar --help
+java -jar sandbox-0.8.1-app.jar --list
+java -jar sandbox-0.8.1-app.jar --cli
+java -jar sandbox-0.8.1-app.jar --cli --canton 3.5.14
+java -jar sandbox-0.8.1-app.jar --cli --auth JWKS --discovery 32001
+java -jar sandbox-0.8.1-app.jar --cli --fixture --auth JWKS --discovery 32001
 ```
 
 On Linux in a clone, `./run-sandbox.sh` takes the same arguments.
@@ -352,19 +378,19 @@ Things to know:
 
 The window opens on the connection dialog, **Connect to**:
 
-* **a local Sandbox** — **Discovery port**, 32001 by default: where the Sandbox's discovery document is. It carries the host, the ports, the version and where tokens come from, so nothing else is needed. Press **OK**. The Workbench opens one tab per participant the document lists: one for a single participant, three on LabNet (`app-provider`, `app-user`, `sv`), each showing what that participant sees.
+* **a local Sandbox** — **Discovery port**, 32001 by default: where the Sandbox's discovery document is. It carries the host, the ports, the version and where tokens come from, so nothing else is needed. Press **OK**. The Workbench opens one tab per participant the document lists: one for a single participant, three on a standard LabNet (`app-provider`, `app-user`, `sv`), each showing what that participant sees.
 * **a standalone ledger** — **Name**, **Host**, **Ledger API port**, **JSON API port**, **Generation** (`Ledger API v2  (Canton 3.x)`, the default, or `Ledger API v1  (Canton 2.x)`), **Audience**, **Scope**, **Credential** (section 6.5), **TLS**, and **Allow writes** ("lets CaQL and the examples write to this ledger; off, the tab only reads"). Allow writes is off by default.
 
-**OK** or **Cancel**. A tab's own **Connect...** button opens the dialog again; choosing a Sandbox there rebuilds every tab from its document.
+**OK** or **Cancel**. A tab's own **Connect...** button, at the right, opens the dialog again; choosing a Sandbox there rebuilds every tab from its document.
 
 From the command line:
 
 ```
-java -jar workbench-0.8.0-app.jar --discovery http://127.0.0.1:32001/
-java -jar workbench-0.8.0-app.jar <path-to-ledger_hosts>
+java -jar workbench-0.8.1-app.jar --discovery http://127.0.0.1:32001/
+java -jar workbench-0.8.1-app.jar <path-to-ledger_hosts>
 ```
 
-The first opens directly on a Sandbox. The second pre-fills the standalone form from a participant catalogue; without an argument the catalogue is `~/.raposza/ledger_hosts`, and a missing one is not an error. The format is in `ledger_hosts.example` at the repository root:
+The first opens directly on a Sandbox. The Sandbox need not be open yet: the window says what it waits for, looks every second, and connects by itself when the document says `ready` (section 8.1). **Connect...** works while it waits. The second pre-fills the standalone form from a participant catalogue; without an argument the catalogue is `~/.raposza/ledger_hosts`, and a missing one is not an error. The format is in `ledger_hosts.example` at the repository root:
 
 ```
 # name...  protocol  host  ledger-port  json-port  scope  audience  [mode  colour]
@@ -375,23 +401,26 @@ Local Sandbox      http   localhost      6865  7575  -   -   rw  #2e7d32
 
 ### 6.2 A participant tab
 
-Across the top: **Connect...**, **Session** with the **work as** box, and **Short ids**. **Back** sits in the bar above the navigator and the detail.
+Across the top: the **Work as** box, **Short ids**, **Auto reload**, and at the right **Connect...**. **Back** sits in the bar above the navigator and the detail.
 
-* **work as** — the ledger user the tab acts as. Choosing another reconnects as that user. `participant_admin` sees users and parties but not contracts. On the Aviation fixture `superuser` sees every template and contract; any other user shows exactly that user's view.
+* **Work as** — the ledger user the tab acts as. Choosing another reconnects as that user. `participant_admin` sees users and parties but not contracts. On the Aviation fixture `superuser` sees every template and contract; any other user shows exactly that user's view.
 * **Short ids** — on by default: ids shown as head[...]tail, a party as hint::[...]tail. CaQL accepts the short form (section 9).
-* **Back** — back to the pane the last link was followed from.
-* **The status bar** — in the profile's colour: its name, `connected on` and the host and port, or `connected, READ CAPPED at <n>, on` when the contract read stopped at its cap. Hovering over it shows the credential in use.
+* **Auto reload** — off until it is ticked. Ticking it reads the ledger at once; while it is ticked, the Workbench looks every 2 seconds whether the ledger of the tab in front has changed and reads it when it has. The selection and the scroll position stay. It holds for every tab and is kept for the next start.
+* **Back** — back to the pane the last link was followed from. The mouse's back button does the same.
+* **The status bar** — in the profile's colour. At the left its name, host and port; hovering over it shows the credential in use. At the right what is going on: connecting, reading, `connected`, `connected, READ CAPPED at <n>` when the contract read stopped at its cap, or why a reload failed.
 
-**The navigator**, on the left: **Users**, **Parties**, **Templates seen** and **Contracts**. It is read once on connect and again after a CaQL run that committed something; the contract read is capped, and the status bar says when the cap was hit.
+**The navigator**, on the left: **Users**, **Parties**, **Templates seen** and **Contracts**. It is read on connect, when another user is chosen, after a CaQL run that committed something, and by **Auto reload**. The contract read is capped: at 500 contracts, or 5000 while the filter is on. Drag the divider to make it wider.
 
-**Detail** — the selected object: a user, a party, a template with its fields and choices, a contract with its payload and its **activity** (its create, each exercise on it and what those produced, as seen by the working user), or a transaction as a tree with **Expand all**, **Collapse** and **Show JSON**. Every id in it is a link: click to follow it; right-click it for **Copy**, which copies the full id.
+**Filter...**, below it, opens a list of template patterns such as `Splice*`, `*` standing for anything. What matches is left out of **Templates seen** and **Contracts** in every tab, and the headings say how many are hidden. The box to the left of the button switches the filter off and on and keeps the list. CaQL sees everything either way.
+
+**Detail** — the selected object: a user, a party, a template with its fields and choices, a contract with its payload and its **activity** (its create, each exercise on it and what those produced, as seen by the working user), or a transaction as a tree with **Expand all**, **Collapse** and **Show JSON**. The ids it can follow are links: click one to follow it. **A right click on any id copies it whole at once**, also where it is shown short or is no link; the status bar says `copied`.
 
 **CaQL** — section 6.3.
 
 ### 6.3 The CaQL tab
 
 * The editor, coloured by the language: comments blue, keywords bold dark green, identifiers in the dark blue of a link. On a ledger holding the Aviation or the Pharma fixture it opens with a working example script — reads, then writes chosen to succeed.
-* **Ctrl+Enter** runs the statement the caret is in; **Run** runs the whole editor, top to bottom, as the **work as** user, and stops at the first failure. **Ctrl+Z** and **Ctrl+Y** undo and redo.
+* **Ctrl+Enter** runs the statement the caret is in; **Run** runs the whole editor, top to bottom, as the **Work as** user, and stops at the first failure. **Ctrl+Z** and **Ctrl+Y** undo and redo.
 * **Results** shows progress while a run is in flight, then the transcript of that run. A failure with a line number puts the caret on that line.
 * **Parameters** holds what the runs have bound — name, type, value — and keeps it across runs, so a party allocated by one Ctrl+Enter can be used by the next. Right-click an entry to drop it.
 * **Skills** shows the complete CaQL reference, the same text as section 9, ready to copy. It is compiled into the jar, so it always matches the version running.
@@ -399,7 +428,9 @@ Across the top: **Connect...**, **Session** with the **work as** box, and **Shor
 * A write needs a connection with writes allowed: always on a local Sandbox, **Allow writes** or `rw` on a standalone ledger.
 * Every statement run is appended to the audit log, `~/.raposza/audit.jsonl`, which never holds a payload.
 
-### 6.4 What the Workbench does not have
+### 6.4 UI settings, and what the Workbench does not have
+
+The gear to the right of the tabs opens the UI settings, as in the Sandbox (section 4.9). The scale, **Auto reload** and the filter's patterns are kept in `ui.properties` in the Raposza directory.
 
 No search box, no Act form for a choice (choices are exercised with CaQL), no saving of scripts, and no completion in the editor.
 
@@ -435,12 +466,12 @@ Scope and audience are mutually exclusive; a profile carrying both is refused. T
 The Workbench jar runs a CaQL script headless:
 
 ```
-java -jar workbench-0.8.0-app.jar --script FILE --transcript FILE [--profile NAME] [--validate] [--catalogue FILE]
+java -jar workbench-0.8.1-app.jar --script FILE --transcript FILE [--profile NAME] [--validate] [--catalogue FILE]
 ```
 
 * The participant comes from the catalogue (section 6.1): `--catalogue`, else `~/.raposza/ledger_hosts`. `--profile` names the line, and is required when the catalogue has more than one. The line must say `rw` for a script that writes.
 * Authentication comes from that profile's settings file (section 6.5).
-* **For a script that writes, run it against a stack without authentication** - `--cli` without `--auth`. The headless runner submits under the application id `workbench-caql`, and an authenticated Canton 3.x participant refuses that (`platform/caql-core/.../RunConfig.java`). Reads are unaffected. In the window, the CaQL tab submits as the user picked in **work as** and has no such limit.
+* **For a script that writes, run it against a stack without authentication** - `--cli` without `--auth`. The headless runner submits under the application id `workbench-caql`, and an authenticated Canton 3.x participant refuses that (`platform/caql-core/.../RunConfig.java`). Reads are unaffected. In the window, the CaQL tab submits as the user picked in **Work as** and has no such limit.
 * `--transcript` is required and has no default: the transcript carries the payloads the script wrote, so the tool does not choose where it lands. It is written even when the run fails.
 * `--validate` resolves and checks the script without submitting.
 * Exit code: `0` every statement reached a state the run could continue past; `1` the run stopped (a rejection, a local failure, an unobserved outcome); `2` nothing ran (bad arguments, missing script, unreadable catalogue). The script is parsed before anything connects.
@@ -468,6 +499,7 @@ PowerShell: `Invoke-RestMethod http://127.0.0.1:32001/`
 | `product` | `raposza-sandbox` |
 | `schema` | `2` |
 | `state` | `STOPPED`, `STARTING`, `RUNNING`, `STOPPING`, `FAILED`, or `UNKNOWN` |
+| `ready` | `true` when the stack runs and its test data, if any, is on the ledger. `state` is `RUNNING` before that |
 | `topology` | `sandbox` (single participant) or `localnet` (LabNet) |
 | `discovery.port` | the port this answered on |
 | `oidc` | `running`, `mode` (`embedded` when the window runs the provider, `external` when it was pointed at one), `discovery`, `issuer`, `jwks`, `token_endpoint`, `grant_type` |
@@ -556,25 +588,7 @@ Key, user and client management needs the admin credential, `admin` / `123456` a
 
 Raposza OIDC's own repository, <https://github.com/raposza/OIDC>, documents running it standalone, behind a reverse proxy, and its settings `raposza.oidc.*`.
 
-### 8.5 RAWAR — local web pages on `http://127.0.0.1:31100`
-
-The Sandbox serves web pages a developer writes against it, from `rawars` under the Raposza directory (`~/.raposza/rawars`, `%APPDATA%\raposza\rawars` on Windows). One directory is one site; its name is lower case, digits and `-`. It is mounted at the `mount` its `rawar.json` names, or at `/` without one.
-
-```
-{ "rawar": 1, "name": "my-site", "version": "1.0", "mount": "/my-site/" }
-```
-
-`rawar.json` may also carry `treeSha256`, `builtWith` (`sdk`, `canton`, `splice`, `host`, `at`), `dars` (`name`, `version`, `packageId`) and `commit`; these record what the site was built and tested against.
-
-Under every mount:
-
-* `_env.json` — how to sign in and where the ledger is: `env` (1), `host` (`sandbox` or `sandbox-localnetnd`), `mount`, `running`, `ledgerBase` (`./_ledger/`), `auth` (Canton's mode name, or `none`), `issuer`, `clientId` (`rawar`), `redirectUri`, and `audience` or `scope`. No secret.
-* `_ledger/...` — forwarded to the stack's JSON Ledger API with the path below `_ledger` unchanged and the page's own bearer token, on the page's own origin, so the page needs no address and meets no CORS. It answers 503 when no stack runs. On LabNet it reaches the `app-provider` participant.
-* every other path — a file from the site's directory. Pages are read from disk on every request, so an edit shows on the next reload.
-
-A path under no mount is a 404 that names the mounts there are. The **Web** tab lists the sites and logs every request.
-
-### 8.6 LabNet — the Splice web pages
+### 8.5 LabNet — the Splice web pages
 
 LabNet serves the Splice bundle's own web UIs natively. Each role has its own port, the **First web UI port** and the next two ten apart:
 
@@ -590,7 +604,7 @@ LabNet serves the Splice bundle's own web UIs natively. Each role has its own po
 
 Names under `.localhost` resolve to `127.0.0.1` in the browser itself; nothing has to be added to a hosts file. The **Web** tab lists these with their node; **OIDC → Users** lists who signs in to each, with the node and the password `123456`. The window registers every page's origin at its own provider at each start, so sign-in works with nothing done by hand. Each role's port also answers `canton.localhost` as a forward to that participant's JSON Ledger API — on the sv port only `/v2` and `/docs/openapi`, on the app-provider and app-user ports everything — and the app-provider and app-user ports answer `json-ledger-api.localhost`, forwarding everything to it. The vendor's own default, which the bundle ships, is HS256 over the secret `unsafe`; the window starts LabNet on JWKS against its provider.
 
-### 8.7 The Ledger API and the Admin API
+### 8.6 The Ledger API and the Admin API
 
 Each participant's gRPC Ledger API is at `host`:`port.ledger-api`, its Admin API at `port.admin-api`; on Canton 3.x the participant also serves the HTTP JSON Ledger API at `port.json-api`. These are Canton's own APIs, documented by Digital Asset. Send the token from section 8.3 as `Authorization: Bearer <token>` when the stack runs with authentication.
 
@@ -612,7 +626,7 @@ A `--cli` stack writes `sandbox.properties` in its work directory while it runs,
 
 ## 9. CaQL — complete reference
 
-This is the text of the Workbench's **Skills** page in 0.8.0, unchanged. For any other version, the Skills page of the running Workbench is the authority.
+This is the text of the Workbench's **Skills** page in 0.8.1, unchanged. For any other version, the Skills page of the running Workbench is the authority.
 
 ```
 CaQL - COMPLETE REFERENCE
@@ -1013,7 +1027,7 @@ Every choice is controlled by one organization and submitted from that organizat
 
 | | Linux | Windows |
 | --- | --- | --- |
-| settings, profiles, run directories, snapshots, fixtures, RAWARs | `~/.raposza` | `%APPDATA%\raposza` |
+| settings, UI settings, profiles, setups, run directories, snapshots, fixtures | `~/.raposza` | `%APPDATA%\raposza` |
 | Workbench profiles and catalogue, the CaQL audit log | `~/.raposza` | `%USERPROFILE%\.raposza` |
 | Splice bundles | `~/.splice` | `%USERPROFILE%\.splice` |
 | LabNet's run directory | `~/.splice/native-localnet` | `%USERPROFILE%\.splice\native-localnet` |
@@ -1030,11 +1044,12 @@ To remove Raposza, delete the jars or the clone and those directories. DPM, the 
 
 * **Every credential the Sandbox creates is a published test credential.** Web UI users and the identity provider's admin use `123456`; the embedded PostgreSQL runs trust authentication as `postgres`/`postgres`; LabNet signs its tokens with HS256 over the literal secret `unsafe`, with no expiry.
 * **The provider mints a token for any subject on request, without authentication**, on `127.0.0.1` only. Anything that can open a connection to that port on the machine — another local account, a browser page the person visits — can get a token the participant accepts.
-* **The Ledger API is unauthenticated unless authentication is asked for.** The window's default is JWKS; `--cli` without `--auth` is unauthenticated. A Canton **2.x** participant started by the Sandbox binds its Ledger API and Admin API on EVERY interface, and no authentication is configured on its Admin API. The RAWAR server on `127.0.0.1:31100` forwards `_ledger/` to the JSON Ledger API with whatever credential the caller sends.
+* **The Ledger API is unauthenticated unless authentication is asked for.** The window's default is JWKS; `--cli` without `--auth` is unauthenticated. A Canton **2.x** participant started by the Sandbox binds its Ledger API and Admin API on EVERY interface, and no authentication is configured on its Admin API.
 * **Downloads are checked by TLS and nothing else, and then executed**: DPM, the SDK installer and Splice bundles. No digest or signature is verified.
 * **Test data, tokens and database passwords are written to disk in clear**, under `~/.raposza` and `~/.splice`, mostly with the user's umask.
 * **An archive installed from file is not checked at all**: the DPM archive and the Splice bundle are trusted as the person's own.
-* **The debug log collects all of it.** Every window writes one file with every log line, the settings file and the proxy and Java environment variables as they are set. It carries the test credentials above, LabNet's token that never expires, and any password a proxy variable holds. Tell the person to read it before attaching it anywhere.
+* **A description file runs what it names.** **Start** runs its jars as application servers, as ordinary processes of the person, without a digest check. Before the person starts a file somebody else wrote, have them read it.
+* **The debug log collects all of it.** Every window writes one file with every log line, the settings file and the proxy and Java environment variables. The account name, the machine's name, the login in a URL and the value of everything named password, secret, token or key are replaced by markers such as `[username]`, `[credentials]` and `[secret]`. A secret another program prints in a sentence of its own is not recognised, so tell the person to read the file before attaching it anywhere. **A file written by 0.8.0 or earlier holds a proxy password in clear: never ask for one of those.**
 * **The discovery document on `127.0.0.1:32001` publishes every JDBC password and a token URL per node**, to anything on the machine that can reach it.
 
 Vulnerabilities are reported to **info@raposza.com**, not in a public issue.
@@ -1047,7 +1062,7 @@ Vulnerabilities are reported to **info@raposza.com**, not in a public issue.
 * **What is installed and what is missing:** **Settings** tab, **Check this machine** (section 4.1).
 * **The SDK or Splice box is empty.** Nothing is installed where the window looks. Install from the window (sections 4.4, 4.5), or set the directory on the Settings tab.
 * **A version is greyed out** in the SDK box: it has no runtime jar.
-* **PQS runs the mock.** The main log says why, in a line beginning "The Sandbox is not able to start PQS:". Install the SDK through DPM (section 4.4), or set **PQS scribe.jar** on the Settings tab.
+* **PQS runs the mock.** The main log says why, in a line beginning "PQS cannot be started:". Install the SDK through DPM (section 4.4), or set **PQS scribe.jar** on the Settings tab.
 * **Restarting a stack straight after stopping it**: the window waits for its own PostgreSQL port, which the stopped server holds for about a minute.
 * **"holds a cluster PostgreSQL 14 wrote"** when a snapshot is restored: it was taken with 0.7.0 or earlier. Delete it and take it again, or press **Reset founding** on the Settings tab for the founding snapshot (section 4.6).
 * **The Workbench cannot connect to a local Sandbox**: the Sandbox window must be open, and the port in the dialog must match the **Discovery port** on the Sandbox's Settings tab. `curl http://127.0.0.1:32001/` shows what the Sandbox publishes.

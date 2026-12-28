@@ -209,7 +209,7 @@ public final class ReadyReport {
 
 
     /**
-     * ONE ROLE OF A LOCALNETND STACK - `todo.md` A-31 (1).
+     * ONE ROLE OF A LABNET STACK - `todo.md` A-31 (1).
      *
      * <h2>Three ports, and not the infrastructure's</h2>
      *

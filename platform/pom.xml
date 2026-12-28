@@ -11,7 +11,7 @@
 
     <groupId>com.raposza</groupId>
     <artifactId>raposza-platform</artifactId>
-    <version>0.8.0</version>
+    <version>0.8.1</version>
     <packaging>pom</packaging>
     <name>raposza-platform</name>
     <description>Explore and act on a Canton participant node</description>
@@ -67,14 +67,14 @@
         <raposza.oidc.version>0.5.1</raposza.oidc.version>
 
         <!-- Raposza Design, its own workspace and its own release - D-848. -->
-        <raposza.design.version>0.4.0</raposza.design.version>
+        <raposza.design.version>0.6.1</raposza.design.version>
 
-        <!-- raposza-runtime and raposza-labnet, their own projects on Maven
-             Central since 2026-12-13 - github.com/raposza/runtime and
+        <!-- raposza-runtime and raposza-labnet, their own projects since
+             2026-12-13 - github.com/raposza/runtime and
              github.com/raposza/labnet, his decisions of 2026-12-13. NOT
              ${project.version}: they release separately. -->
-        <raposza.runtime.version>0.8.0</raposza.runtime.version>
-        <raposza.labnet.version>0.4.0</raposza.labnet.version>
+        <raposza.runtime.version>0.10.0</raposza.runtime.version>
+        <raposza.labnet.version>0.5.2</raposza.labnet.version>
 
         <!-- Ledger API stubs. CORRECTED 2026-08-03: the two generations do NOT
              share an artifactId. v1 comes from com.daml:bindings-java; the v2
@@ -132,7 +132,7 @@
              42.7.13 since 2026-10-05, from 42.7.4: CVE-2025-49146,
              channel binding not enforced when required, fixed in 42.7.7. -->
         <!-- 2.2.3, and the server binaries at 17.12.0, since 2026-12-13:
-             raposza-runtime 0.8.0's own, his decisions of 2026-12-13 -
+             those raposza-runtime moved to, his decisions of 2026-12-13 -
              PostgreSQL 14 reached its end of life on 2026-11-12. Managed here
              too, so that nothing in this reactor resolves an older one. -->
         <zonky.postgres.version>2.2.3</zonky.postgres.version>
@@ -172,7 +172,6 @@
         <module>raposza-model</module>
         <module>raposza-spi</module>
         <module>raposza-cache</module>
-        <module>raposza-rawar</module>
         <module>raposza-lf</module>
         <module>raposza-wire</module>
         <module>raposza-admin</module>

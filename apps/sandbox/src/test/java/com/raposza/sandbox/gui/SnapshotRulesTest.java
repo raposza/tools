@@ -9,6 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import com.raposza.labnet.SnapshotRules;
+import com.raposza.labnet.Snapshots;
+
 import java.util.List;
 import java.util.Properties;
 
@@ -114,7 +117,7 @@ class SnapshotRulesTest {
 
     @Test
     void noSelectedInstallationLeavesTheVersionEmptyRatherThanNull() {
-        Properties props = SnapshotRules.propsOfForm(null, 30010, 32101);
+        Properties props = SnapshotProps.propsOfForm(null, 30010, 32101);
 
         assertEquals("", props.getProperty(Snapshots.STR_KEY_CANTON));
         assertEquals("", props.getProperty(Snapshots.STR_KEY_EDITION));
@@ -124,7 +127,7 @@ class SnapshotRulesTest {
 
     @Test
     void aRunCarriesThePqsSettingAndTheFormKeys() {
-        Properties props = SnapshotRules.propsOfRun(null, "true", 30010, 32101);
+        Properties props = SnapshotProps.propsOfRun(null, "true", 30010, 32101);
 
         assertEquals("true", props.getProperty(Snapshots.STR_KEY_PQS));
         assertEquals("", props.getProperty(Snapshots.STR_KEY_CANTON));
@@ -136,8 +139,8 @@ class SnapshotRulesTest {
     @Test
     void aSandboxSnapshotOnAnotherPortBlockIsRefused() {
         String strWhy = SnapshotRules.strDisagreement(
-                SnapshotRules.propsOfForm(null, 22010, 32101),
-                SnapshotRules.propsOfForm(null, 30010, 32101));
+                SnapshotProps.propsOfForm(null, 22010, 32101),
+                SnapshotProps.propsOfForm(null, 30010, 32101));
 
         assertNotNull(strWhy);
         assertTrue(strWhy.contains("port block: 22010-32101 -> 30010-32101"), strWhy);
@@ -150,11 +153,11 @@ class SnapshotRulesTest {
      */
     @Test
     void aSandboxSnapshotWithNoPortBlockIsRefused() {
-        Properties propsOld = SnapshotRules.propsOfForm(null, 30010, 32101);
+        Properties propsOld = SnapshotProps.propsOfForm(null, 30010, 32101);
         propsOld.remove(Snapshots.STR_KEY_PORTS);
 
         String strWhy = SnapshotRules.strDisagreement(propsOld,
-                SnapshotRules.propsOfForm(null, 30010, 32101));
+                SnapshotProps.propsOfForm(null, 30010, 32101));
 
         assertNotNull(strWhy);
         assertTrue(strWhy.contains("port block"), strWhy);

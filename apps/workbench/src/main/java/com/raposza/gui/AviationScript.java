@@ -266,7 +266,7 @@ public final class AviationScript {
      * one user that can run them and no alternative: `LIST PARTIES`,
      * `LIST USERS` and `GET USER` among the reads, and the administrative
      * pair. His rule, 2026-10-13: `participant_admin` is NOT `superuser`,
-     * on Single and on LocalNetND alike.
+     * on Single and on LabNet alike.
      *
      * @return the comment line, terminated
      */

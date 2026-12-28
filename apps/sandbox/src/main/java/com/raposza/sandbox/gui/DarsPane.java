@@ -283,6 +283,7 @@ public final class DarsPane extends JPanel {
         lblImport.setForeground(GuiTheme.colMuted());
         table.setFillsViewportHeight(true);
         table.setRowHeight(GuiTheme.scale(22));
+        GuiTheme.columnLines(table);
         table.getColumnModel().getColumn(0).setMaxWidth(GuiTheme.scale(32));
 
         JScrollPane scroll = new JScrollPane(table);
@@ -541,7 +542,7 @@ public final class DarsPane extends JPanel {
 
     private void importChosen() {
         JFileChooser chooser = new JFileChooser();
-        // Hidden directories are shown, as on the DARs tabs of LocalNetND: a
+        // Hidden directories are shown, as on the DARs tabs of LabNet: a
         // DAR built under `.daml/dist` is otherwise out of reach.
         chooser.setFileHidingEnabled(false);
         chooser.setDialogTitle("Import a DAR into this version's store");

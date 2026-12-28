@@ -28,8 +28,8 @@ import javax.swing.ImageIcon;
  * private field of the X11 toolkit, and setAccessible on a package that is not
  * opened throws on any current JDK. It is attempted because it costs nothing
  * and, where it works, it is what makes the launcher show this icon rather than
- * a generic Java one. run.sh passes the --add-opens that makes it work; a plain
- * java -jar does not, and that is not an error worth printing.
+ * a generic Java one. run-workbench.sh passes the --add-opens that makes it
+ * work; a plain java -jar does not, and that is not an error worth printing.
  *
  * Author Claude/bentzn
  */

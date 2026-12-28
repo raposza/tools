@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * WHAT THE PROVIDER NEEDS FROM A LocalNetND START, written by the window
+ * WHAT THE PROVIDER NEEDS FROM A LabNet START, written by the window
  * instead of by hand.
  *
  * <h2>The web UI client and its origins</h2>
@@ -61,7 +61,7 @@ import java.util.Set;
  * tokens, renewing them before they expire. With the registry checking clients
  * its id - the PQS ledger user - was unknown and the token endpoint answered
  * 401, measured at his console 2026-10-26 against a store holding `conf1`,
- * `conf2`, `conf3`, `localnet-ui` and `rawar`. So the window registers it, as
+ * `conf2`, `conf3`, `localnet-ui` and one more. So the window registers it, as
  * a CONFIDENTIAL client with a secret made for that start, before scribe runs -
  * {@link #strRegisterScribe}. Only when the registry already checks clients:
  * registering into an open one would close it for every other caller.
@@ -167,8 +167,22 @@ public final class MintRegistration {
      * @return the body `/api/ui/clients` takes for a confidential machine client
      */
     public static String strBodyClientConfidential(String idClient, String strSecret) {
+        return strBodyClientConfidential(idClient, strSecret, List.of());
+    }
+
+
+    /**
+     * @param idClient the client id
+     * @param strSecret its secret
+     * @param lstRedirect where a person's sign-in through it may return to;
+     *        empty for a machine client
+     * @return the body `/api/ui/clients` takes for a confidential client
+     */
+    public static String strBodyClientConfidential(String idClient, String strSecret,
+            List<String> lstRedirect) {
         return "{\"client_id\":\"" + esc(idClient) + "\",\"secret\":\"" + esc(strSecret)
-                + "\",\"redirect_uris\":\"" + esc(STR_REDIRECT_NONE) + "\"}";
+                + "\",\"redirect_uris\":\"" + esc(lstRedirect.isEmpty() ? STR_REDIRECT_NONE
+                        : String.join(" ", lstRedirect)) + "\"}";
     }
 
 
@@ -186,6 +200,35 @@ public final class MintRegistration {
      */
     public static String strRegisterScribe(String strUrlBase, String idClient, String strSecret)
             throws IOException, InterruptedException {
+        return strRegisterConfidential(strUrlBase, idClient, strSecret, List.of(),
+                "PQS client ");
+    }
+
+
+    /**
+     * Registers an app server as a confidential client, named as the app -
+     * `description-format-v2.md` section 8 - on the same terms as scribe: only
+     * where the provider checks clients.
+     *
+     * @param strUrlBase the provider, no trailing slash
+     * @param idClient the client id the app presents, its own name
+     * @param strSecret the secret it presents
+     * @param lstRedirect where a person's sign-in through the app may return
+     *        to, {@link AppFronts#lstRedirect}
+     * @return one line for the window's log, never the secret
+     * @throws IOException when the provider refuses or cannot be reached
+     * @throws InterruptedException when interrupted while waiting
+     */
+    public static String strRegisterApp(String strUrlBase, String idClient, String strSecret,
+            List<String> lstRedirect) throws IOException, InterruptedException {
+        return strRegisterConfidential(strUrlBase, idClient, strSecret, lstRedirect,
+                "App client ");
+    }
+
+
+    private static String strRegisterConfidential(String strUrlBase, String idClient,
+            String strSecret, List<String> lstRedirect, String strWhat)
+            throws IOException, InterruptedException {
         HttpClient client = HttpClient.newBuilder().connectTimeout(DUR_REQUEST).build();
         HttpResponse<String> resList = client.send(HttpRequest.newBuilder(
                 URI.create(strUrlBase + STR_PATH_CLIENTS)).timeout(DUR_REQUEST)
@@ -197,13 +240,13 @@ public final class MintRegistration {
         }
         JsonNode nodeList = MAPPER.readTree(resList.body());
         if (!nodeList.path("strict").asBoolean(false)) {
-            return "PQS client " + idClient
+            return strWhat + idClient
                     + ": the provider checks no clients, nothing registered";
         }
 
         post(client, strUrlBase + STR_PATH_CLIENTS,
-                strBodyClientConfidential(idClient, strSecret));
-        return "PQS client " + idClient + " - confidential, secret made for this start";
+                strBodyClientConfidential(idClient, strSecret, lstRedirect));
+        return strWhat + idClient + " - confidential, secret made for this start";
     }
 
 

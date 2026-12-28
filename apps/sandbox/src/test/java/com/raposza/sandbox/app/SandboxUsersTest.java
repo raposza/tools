@@ -40,9 +40,9 @@ class SandboxUsersTest {
                         + "{\"userId\":\"technician\"}],\"status\":200}"));
         assertThrows(IOException.class, () -> SandboxUsers.lstOfV1("{\"users\":[]}"));
         assertEquals(SandboxUsers.STR_PATH_V1,
-                SandboxUsers.strPathUsers(com.raposza.canton.install.VersionId.of(2, 10, 4)));
+                SandboxUsers.strPathUsers(com.raposza.runtime.install.VersionId.of(2, 10, 4)));
         assertEquals(SandboxUsers.STR_PATH_V2,
-                SandboxUsers.strPathUsers(com.raposza.canton.install.VersionId.of(3, 4, 11)));
+                SandboxUsers.strPathUsers(com.raposza.runtime.install.VersionId.of(3, 4, 11)));
         assertEquals(SandboxUsers.STR_PATH_V2, SandboxUsers.strPathUsers(null));
     }
 }

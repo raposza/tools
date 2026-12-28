@@ -27,7 +27,7 @@ import javax.swing.table.DefaultTableModel;
  *
  * "The OIDC Users tab should obviously list all users that can work with that
  * server." Every row is a user the provider holds, read from it -
- * `ProviderUsers`. The window registers some of them itself: on LocalNetND the
+ * `ProviderUsers`. The window registers some of them itself: on LabNet the
  * role users every start registers - `MintRegistration`; on the single
  * participant every ledger user the participant has, at each start, after the
  * Aviation fixture and every 3 s - `SandboxUsers`. For those the window knows
@@ -92,6 +92,7 @@ public final class UsersPane extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
         table.setRowHeight(GuiTheme.scale(22));
+        GuiTheme.columnLines(table);
 
         JPanel pnlButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, GuiTheme.scale(8), 0));
         pnlButtons.setOpaque(false);
@@ -112,7 +113,7 @@ public final class UsersPane extends JPanel {
 
 
     /**
-     * LocalNetND's role users: one per name its login boxes want, with the
+     * LabNet's role users: one per name its login boxes want, with the
      * node it belongs to. Built without Swing so it can be asserted.
      *
      * @param lstPage what the runner serves

@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -39,7 +40,7 @@ import java.util.List;
  * <h2>ONE NODE OF WHAT MAY BE SEVERAL</h2>
  *
  * The document became a LIST of nodes on 2026-09-21 so that a multi-node
- * topology could be described at all. A Sandbox publishes one; LocalNetND
+ * topology could be described at all. A Sandbox publishes one; LabNet
  * publishes three in `LocalNetPorts.LST_ROLE` order, which puts `sv` first and
  * the two ORGANIZATIONAL participants second and third.
  *
@@ -50,7 +51,7 @@ import java.util.List;
  * node is a different piece of work and is not this.
  *
  * WHICH NODE IS THE OPERATOR'S ANSWER, NOT A DEFAULT WORTH KEEPING QUIET. On
- * LocalNetND the first node is `sv`, and a fixture submitted on the
+ * LabNet the first node is `sv`, and a fixture submitted on the
  * application side is not on it - so a window that silently took the first
  * would show an empty ledger and look like a defect in the reader.
  *
@@ -162,6 +163,30 @@ public final class Discovery {
 
     public boolean isRunning() {
         return STR_RUNNING.equals(strState());
+    }
+
+
+    /**
+     * Whether the ledger holds what the start puts on it, the test data
+     * included.
+     *
+     * A DOCUMENT WITHOUT THE KEY IS READY ONCE THE STACK RUNS. Sandboxes up to
+     * 0.8.0 do not write it.
+     *
+     * @return true when there is a ledger to connect to and nothing on its way
+     */
+    public boolean isReady() {
+        return isRunning() && !lstIdxLedger().isEmpty() && node.path("ready").asBoolean(true);
+    }
+
+
+    /**
+     * @param ex what {@link #fetch} ended with
+     * @return whether nothing listens there, which is what a Sandbox that is
+     *         not open yet looks like
+     */
+    static boolean isUnreachable(Throwable ex) {
+        return ex != null && ex.getCause() instanceof ConnectException;
     }
 
 
@@ -298,7 +323,7 @@ public final class Discovery {
     /**
      * What this node is called, short enough for a tab.
      *
-     * THE NAME, FALLING BACK TO THE ROLE. On LocalNetND the two coincide and
+     * THE NAME, FALLING BACK TO THE ROLE. On LabNet the two coincide and
      * both are `sv`, `app-provider`, `app-user`; on a Sandbox the name is what
      * Canton calls the participant, which is what the operator sees everywhere
      * else the participant id appears.

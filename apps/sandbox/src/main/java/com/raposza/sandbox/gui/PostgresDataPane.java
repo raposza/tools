@@ -126,6 +126,7 @@ public final class PostgresDataPane extends JPanel {
 
         tableRow.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         tableRow.setRowHeight(GuiTheme.scale(GuiTheme.N_ROW_HEIGHT));
+        GuiTheme.columnLines(tableRow);
         GuiTheme.mono(tableRow);
         tableRow.getTableHeader().setReorderingAllowed(false);
         tableRow.setFillsViewportHeight(true);

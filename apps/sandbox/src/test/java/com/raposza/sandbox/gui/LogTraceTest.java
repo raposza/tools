@@ -56,7 +56,7 @@ class LogTraceTest {
 
     /** AT WARN AND ERROR THE TRACE IS THE FINDING and it stays. */
     @Test
-    void aTraceUnderAWarnOrAnErrorIsKept() {
+    void aTraceAtWarnOrErrorIsKept() {
         LogTrace trace = new LogTrace();
 
         assertTrue(trace.flagShow(STR_WARN));

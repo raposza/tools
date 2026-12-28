@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.canton.install;
 
+import com.raposza.runtime.install.Edition;
+import com.raposza.runtime.install.VersionId;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -62,6 +65,25 @@ class CantonInstallationsTest {
                 List.of(instAlone, instMirror, instFlat, instOtherEdition));
 
         assertEquals(List.of(instAlone, instFlat, instOtherEdition), lstShown);
+    }
+
+
+    /** 3.8.1 flat and mirrored, both complete, were two rows: his screenshot of 2026-12-18. */
+    @Test
+    void twoCompleteCopiesOfOneReleaseAreOneRow() {
+        Path dirHome = Path.of("/home", "x");
+        CantonInstallation instFlat = new CantonInstallation(VersionId.of(3, 8, 1),
+                Edition.OPEN_SOURCE, InstallSource.DPM, dirHome.resolve("flat"),
+                dirHome.resolve("flat.jar"));
+        CantonInstallation instMirror = new CantonInstallation(VersionId.of(3, 8, 1),
+                Edition.OPEN_SOURCE, InstallSource.DPM, dirHome.resolve("mirror"),
+                dirHome.resolve("mirror.jar"));
+        CantonInstallation instAssistant = new CantonInstallation(VersionId.of(3, 8, 1),
+                Edition.OPEN_SOURCE, InstallSource.DAML_ASSISTANT, dirHome.resolve("sdk"),
+                dirHome.resolve("sdk.jar"));
+
+        assertEquals(List.of(instFlat, instAssistant), CantonInstallations.lstShown(
+                List.of(instFlat, instMirror, instAssistant)));
     }
 
     @TempDir

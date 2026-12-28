@@ -343,37 +343,38 @@ class RaposzaSettingsTest {
 
 
     /**
-     * THE RAWAR PORT IS A WEB UI PORT - `rawar.md` section 5. 31100 by default;
-     * a file from before it carries nothing and reads as the default; one out
-     * of 31xxx reads as the default and is rewritten; and it survives a write
-     * of anything else.
+     * A SETTING THAT IS GONE since 2026-12-20, with the server it was for. A
+     * file that still has it is read as any other, and the next save leaves
+     * the key out.
      */
     @Test
-    void the_rawar_port_is_a_web_ui_port_and_survives_a_round_trip(@TempDir Path dirTmp)
-            throws IOException {
-        assertEquals(31100, RaposzaSettings.ofDefaults().nPortRawar());
-        assertEquals(RaposzaSettings.ofDefaults().dirHome().resolve("rawars"),
-                RaposzaSettings.ofDefaults().dirRawars());
-
+    void a_file_with_the_rawar_port_is_read_and_the_key_is_not_written_again(
+            @TempDir Path dirTmp) throws IOException {
         Properties props = new Properties();
+        props.setProperty("port.rawar", "31100");
         props.setProperty(RaposzaSettings.STR_KEY_PORT_MINT, "32600");
-        assertEquals(31100, RaposzaSettings.read(write(dirTmp, props)).nPortRawar());
-
-        props.setProperty(RaposzaSettings.STR_KEY_PORT_RAWAR, "32003");
         Path file = write(dirTmp, props);
-        assertEquals(31100, RaposzaSettings.read(file).nPortRawar());
-        Properties propsBack = new Properties();
-        try (InputStream in = Files.newInputStream(file)) {
-            propsBack.load(in);
-        }
-        assertEquals("31100", propsBack.getProperty(RaposzaSettings.STR_KEY_PORT_RAWAR));
+        String strWas = System.getProperty(RaposzaSettings.STR_PROP_FILE);
+        System.setProperty(RaposzaSettings.STR_PROP_FILE, file.toString());
+        try {
+            RaposzaSettings settings = RaposzaSettings.reload();
+            assertEquals(32600, settings.nPortMint());
 
-        props.setProperty(RaposzaSettings.STR_KEY_PORT_RAWAR, "31234");
-        RaposzaSettings settings = RaposzaSettings.read(write(dirTmp, props));
-        assertEquals(31234, settings.nPortRawar());
-        assertEquals(31234, RaposzaSettings.ofProperties(settings.toProperties(),
-                RaposzaSettings.ofDefaults()).nPortRawar());
-        assertEquals(31234, withUiFirst(settings, 31200).nPortRawar());
+            RaposzaSettings.store(settings);
+            Properties propsBack = new Properties();
+            try (InputStream in = Files.newInputStream(file)) {
+                propsBack.load(in);
+            }
+            assertEquals("32600", propsBack.getProperty(RaposzaSettings.STR_KEY_PORT_MINT));
+            assertNull(propsBack.getProperty("port.rawar"));
+        }
+        finally {
+            if (strWas == null)
+                System.clearProperty(RaposzaSettings.STR_PROP_FILE);
+            else
+                System.setProperty(RaposzaSettings.STR_PROP_FILE, strWas);
+            RaposzaSettings.reload();
+        }
     }
 
 
@@ -394,7 +395,7 @@ class RaposzaSettingsTest {
                 settings.nPortFirst(), settings.nPortPostgres(), settings.nSecondsReady(),
                 settings.flagOfferAviation(), settings.flagOfferPharma(), settings.strUrlOidc(),
                 nPortUiFirst, settings.dirDaml(), settings.dirDpm(), settings.dirSplice(),
-                settings.nPortRawar(), settings.filePqs());
+                settings.filePqs());
     }
 
 
@@ -466,7 +467,7 @@ class RaposzaSettingsTest {
                         settings.nPortFirst(), settings.nPortPostgres(),
                         settings.nSecondsReady(), settings.flagOfferAviation(),
                         settings.flagOfferPharma(), settings.strUrlOidc(),
-                        settings.nPortUiFirst(), null, null, null, settings.nPortRawar(),
+                        settings.nPortUiFirst(), null, null, null,
                         Path.of("scribe.jar")));
 
         Properties props = new Properties();

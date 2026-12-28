@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.canton.install;
 
+import com.raposza.runtime.install.VersionId;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

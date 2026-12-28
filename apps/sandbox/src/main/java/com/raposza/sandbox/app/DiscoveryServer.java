@@ -90,8 +90,8 @@ public final class DiscoveryServer {
     /**
      * How long {@link #stop} lets an in-flight exchange finish: NOT AT ALL.
      *
-     * MEASURED 2026-10-03. Closing the window held the event thread 2067 ms,
-     * sampled in this stop and in {@code RawarServer}'s, one second each.
+     * MEASURED 2026-10-03. Closing the window held the event thread a second
+     * in this stop.
      * {@code HttpServer.stop(1)} waits the whole second when an exchange is in
      * flight or half-read and {@code stop(0)} returns at once - JDK 21.0.12,
      * one socket holding a partial request: 1000 ms against 1 ms. Every

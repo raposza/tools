@@ -4,9 +4,9 @@ package com.raposza.sandbox;
 
 import com.raposza.canton.install.CantonBuiltinConf;
 import com.raposza.canton.install.CantonInstallation;
-import com.raposza.canton.pqs.PqsSpec;
-import com.raposza.canton.pqs.ScribeLaunch;
-import com.raposza.canton.pqs.ScribeProcess;
+import com.raposza.labnet.pqs.PqsSpec;
+import com.raposza.labnet.pqs.ScribeLaunch;
+import com.raposza.labnet.pqs.ScribeProcess;
 import com.raposza.canton.process.Canton3xDaemonProcess;
 import com.raposza.canton.process.CantonConsoleProcess;
 import com.raposza.canton.process.CantonProcess;

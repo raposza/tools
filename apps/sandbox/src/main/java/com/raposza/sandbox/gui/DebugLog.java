@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -45,15 +46,15 @@ import java.util.concurrent.TimeUnit;
  * tagged with where it came from: `console` for standard output and standard
  * error, which carries slf4j, every process the window starts and every
  * uncaught exception, the event thread's included; and every log pane by its
- * tab name. The identifiers of the machine it ran on are replaced -
- * {@link LogScrub} - and nothing else is filtered and nothing is trimmed: the
+ * tab name. The identifiers of the machine it ran on and the passwords are
+ * replaced - {@link LogScrub} - and nothing else is filtered and nothing is trimmed: the
  * panes drop their oldest half at 32 MB, this file does not.
  *
  * <h2>Where</h2>
  *
  * `logs/sandbox-<UTC stamp>-<pid>.log` under the Raposza home - `~/.raposza`,
  * or `%APPDATA%\raposza` on Windows. A new file per window, and the newest
- * {@link #CNT_KEEP} kept: a LocalNetND run writes Splice's log into it, which
+ * {@link #CNT_KEEP} kept: a LabNet run writes Splice's log into it, which
  * is large.
  *
  * <h2>It never stops the window</h2>
@@ -299,6 +300,20 @@ public final class DebugLog {
      * @return what a report needs before its first line
      */
     static String strHeader(Path fileLog, String[] arrArg, String strSettings) {
+        return strHeader(fileLog, arrArg, strSettings,
+                ManagementFactory.getRuntimeMXBean().getInputArguments(), System.getenv());
+    }
+
+
+    /**
+     * The same for a JVM and an environment a test made up.
+     *
+     * THE ARGUMENTS AND THE PROXY VARIABLES LOSE THEIR PASSWORDS HERE, while
+     * each is still a value of its own: joined into a line, nothing says where
+     * a password with a blank or a `/` in it ends - {@link LogSecrets}.
+     */
+    static String strHeader(Path fileLog, String[] arrArg, String strSettings,
+            List<String> lstArgJvm, Map<String, String> mapEnv) {
         StringBuilder buf = new StringBuilder();
         buf.append("Raposza Sandbox - debug log\n");
         buf.append("file      ").append(fileLog).append('\n');
@@ -316,11 +331,13 @@ public final class DebugLog {
         buf.append("user      ").append(System.getProperty("user.name")).append(", home ")
                 .append(System.getProperty("user.home")).append('\n');
         buf.append("cwd       ").append(System.getProperty("user.dir")).append('\n');
-        buf.append("jvm args  ").append(ManagementFactory.getRuntimeMXBean().getInputArguments())
-                .append('\n');
-        buf.append("args      ").append(arrArg == null ? "[]" : List.of(arrArg)).append('\n');
+        buf.append("jvm args  ").append(LogSecrets.lstArgument(lstArgJvm)).append('\n');
+        buf.append("args      ").append(arrArg == null ? "[]"
+                : LogSecrets.lstArgument(List.of(arrArg))).append('\n');
         for (String strName : LST_ENV) {
-            String strValue = System.getenv(strName);
+            String strValue = mapEnv.get(strName);
+            if (LogSecrets.isProxy(strName))
+                strValue = LogSecrets.strProxy(strValue);
             buf.append("env       ").append(strName).append('=')
                     .append(strValue == null ? "(unset)" : strValue).append('\n');
         }

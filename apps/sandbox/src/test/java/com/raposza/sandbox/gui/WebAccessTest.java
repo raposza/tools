@@ -5,8 +5,6 @@ package com.raposza.sandbox.gui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.raposza.sandbox.app.RawarServer;
-
 import org.junit.jupiter.api.Test;
 
 /**
@@ -14,8 +12,8 @@ import org.junit.jupiter.api.Test;
  * what answered it and whether it failed - no instant and no time taken.
  *
  * THE CONTROL CAN FAIL: the `none` line below has its status where a kind
- * with a space in it would shift a field-counting parser, and both sources
- * carry a time that must not come through.
+ * with a space in it would shift a field-counting parser, and every line
+ * carries a time that must not come through.
  *
  * Author Claude/bentzn
  */
@@ -40,16 +38,6 @@ class WebAccessTest {
         assertNull(WebAccess.strLocalNet("--- web ui: no request log at /x: denied"));
         assertNull(WebAccess.strLocalNet(""));
         assertNull(WebAccess.strLocalNet("2026-10-04T07:07:52Z  GET  a  /b  none  abc  1ms"));
-    }
-
-
-    @Test
-    void aRawarRequestIsNamedForTheRawarServer() {
-        assertEquals("rawar  GET /usdcx/_ledger/v2/version  ledger  FAILED 503",
-                WebAccess.strRawar(new RawarServer.Access("GET", "/usdcx/_ledger/v2/version",
-                        "ledger", 503)));
-        assertEquals("rawar  GET /usdcx/  file  ok",
-                WebAccess.strRawar(new RawarServer.Access("GET", "/usdcx/", "file", 200)));
     }
 
 }

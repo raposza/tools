@@ -19,7 +19,7 @@ package com.raposza.sandbox.app;
  * <h2>NO SPLICE, NO OFFER - his instruction, 2026-10-13, `todo.md` A-75</h2>
  *
  * "If no Splice is found, do not suggest creating Pharma test fixture." The
- * fixture lives on a LocalNetND and there is none to start without a Splice
+ * fixture lives on a LabNet and there is none to start without a Splice
  * bundle, so the question would be about data nothing can hold. Tested after
  * the setting and before a built DAR, for that reason.
  *
@@ -60,7 +60,7 @@ public final class PharmaOffer {
 
     /**
      * @param flagSetting what `fixture.pharma.offer` says
-     * @param strSdk the SDK version that can build for the Canton LocalNetND
+     * @param strSdk the SDK version that can build for the Canton LabNet
      *        runs, or null when none can - see {@link PharmaFixture#strSdkFor}
      * @param flagBuilt whether the DAR for that Canton is already in the store
      * @return whether to raise the offer

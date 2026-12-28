@@ -4,13 +4,13 @@ package com.raposza.sandbox.app;
 
 import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.CantonInstallations;
-import com.raposza.canton.install.PqsInstallation;
-import com.raposza.canton.install.PqsInstallations;
+import com.raposza.canton.install.PqsLookup;
 import com.raposza.canton.dar.DarCatalog;
 import com.raposza.canton.process.CantonProcess;
-import com.raposza.canton.pqs.ScribeProcess;
-import com.raposza.canton.pqs.PqsOAuth;
-import com.raposza.canton.pqs.PqsSpec;
+import com.raposza.labnet.pqs.PqsInstallation;
+import com.raposza.labnet.pqs.PqsOAuth;
+import com.raposza.labnet.pqs.PqsSpec;
+import com.raposza.labnet.pqs.ScribeProcess;
 import com.raposza.canton.topology.Canton3xBootstrap;
 import com.raposza.canton.topology.Canton3xDaemonBootstrap;
 import com.raposza.canton.topology.Canton2xConfig;
@@ -483,7 +483,7 @@ public final class SandboxService implements StackService_i {
      * @return every scribe on this machine
      */
     public static List<PqsInstallation> lstPqs() {
-        return PqsInstallations.ofDefaults().discover();
+        return PqsLookup.installations().discover();
     }
 
 
@@ -1023,7 +1023,7 @@ public final class SandboxService implements StackService_i {
                 // rather than here: this method knows WHAT to run, and whether
                 // a credential is needed is a property of how the participant
                 // was configured.
-                return PqsSpec.resolveFor(installationHere);
+                return PqsLookup.specFor(installationHere);
         }
     }
 

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.canton.install;
 
+import com.raposza.runtime.install.Edition;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.raposza.canton.install.CantonInstallation;
-import com.raposza.canton.install.Edition;
+import com.raposza.runtime.install.Edition;
 import com.raposza.canton.install.InstallSource;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.labnet.SpliceInstallations;
 
 import java.nio.file.Path;
@@ -136,7 +136,7 @@ class SpliceCantonTest {
     }
 
 
-    /** 0.5.10 on 3.4.11, 2026-10-30: Canton refused LocalNetND's configuration. */
+    /** 0.5.10 on 3.4.11, 2026-10-30: Canton refused LabNet's configuration. */
     @Test
     void belowSplice08IsRefusedWhateverIsInstalled() {
         SpliceCanton.Choice choice = SpliceCanton.choose("0.5.10",
@@ -164,7 +164,7 @@ class SpliceCantonTest {
     }
 
 
-    /** Install Splice offers what LocalNetND runs - the WinVM, 2026-10-30. */
+    /** Install Splice offers what LabNet runs - the WinVM, 2026-10-30. */
     @Test
     void theInstallListStopsAtTheFloor() {
         assertEquals(List.of("0.9.4", "0.8.0", "1.0.0"), SpliceCanton.lstFromFloor(

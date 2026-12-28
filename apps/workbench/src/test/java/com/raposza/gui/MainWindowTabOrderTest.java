@@ -13,7 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * `todo.md` A-37: the Workbench opens LocalNetND's three ledgers as
+ * `todo.md` A-37: the Workbench opens LabNet's three ledgers as
  * app-provider, app-user, then sv - whatever order the document lists them in.
  *
  * The order was delivered twice and lost twice to whole-file replaces, with

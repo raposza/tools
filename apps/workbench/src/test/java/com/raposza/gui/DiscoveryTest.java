@@ -16,6 +16,7 @@ import java.lang.reflect.Constructor;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -253,6 +254,16 @@ class DiscoveryTest {
         assertTrue(doc.strState().contains("STOPPED"));
         LedgerException ex = assertThrows(LedgerException.class, doc::profile);
         assertTrue(ex.getMessage().contains("STOPPED"), ex.getMessage());
+    }
+
+
+    /** The recording is from before the key existed, and it is ready. */
+    @Test
+    void aSandboxThatDoesNotSayIsReadyOnceItRuns() throws Exception {
+        assertTrue(of(STR_RUNNING).isReady());
+        assertFalse(of(STR_STOPPED).isReady());
+        assertFalse(of(STR_RUNNING.replace("\"schema\" : 2,",
+                "\"schema\" : 2, \"ready\" : false,")).isReady());
     }
 
 

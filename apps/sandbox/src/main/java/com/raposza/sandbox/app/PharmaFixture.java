@@ -23,7 +23,7 @@ import java.util.stream.Stream;
  * The source ships inside the application and is staged per
  * `&lt;version&gt;-&lt;edition&gt;`, because a DAR is compiled against one LF
  * version and the package id is a hash of what that compiler emitted. What
- * differs is everything past the build: this fixture is for the LocalNetND
+ * differs is everything past the build: this fixture is for the LabNet
  * topology, where two organizational participants hold the two organizations -
  * `fixture_pharma.md`, and his correction of 2026-09-21 that the Super Validator
  * is infrastructure rather than an organization.
@@ -42,7 +42,7 @@ import java.util.stream.Stream;
  *
  * The population is submitted over the same JSON route by {@link PharmaLedger},
  * one participant at a time. The script runner has never been driven against a
- * LocalNetND participant and a fixture built on an unmeasured mechanism is a
+ * LabNet participant and a fixture built on an unmeasured mechanism is a
  * fixture that may have to be thrown away; the route in use is the one the probe
  * proved end to end. `daml-script` is therefore not a dependency of the project,
  * which also takes a network resolve out of the build.

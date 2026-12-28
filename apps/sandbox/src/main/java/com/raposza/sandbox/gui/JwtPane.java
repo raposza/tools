@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.sandbox.app.JwtMintProcess;
 import com.raposza.sandbox.app.AuthSettings;
 import com.raposza.sandbox.app.AuthStart;
@@ -529,7 +529,7 @@ public final class JwtPane extends JPanel {
                 settingsNow.flagOfferAviation(), settingsNow.flagOfferPharma(), strWanted,
                 settingsNow.nPortUiFirst(),
                 settingsNow.dirDaml(), settingsNow.dirDpm(), settingsNow.dirSplice(),
-                settingsNow.nPortRawar(), settingsNow.filePqs());
+                settingsNow.filePqs());
         try {
             RaposzaSettings.store(settingsNew);
         }

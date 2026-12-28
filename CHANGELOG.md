@@ -2,6 +2,136 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Changelog
 
+## 0.8.1 - 2026-12-28
+
+* **The debug log no longer carries passwords. CHECK THE FILES YOU ALREADY
+  HAVE.** Until this release a user and password in `HTTPS_PROXY` or
+  `HTTP_PROXY`, and a password in a Java option such as
+  `-Dhttp.proxyPassword`, stood in clear in the debug log and on the terminal.
+  They are now written as `[credentials]` and `[secret]`, and so is the value
+  of everything named password, secret, token or key. **Copy** on a log pane
+  leaves out the proxy's login and the passwords of Java options. Files
+  written by an earlier release keep what they hold: delete them from
+  `~/.raposza/logs` (`%APPDATA%\raposza\logs` on Windows), or read one before
+  you send it. If you have sent one from a machine with a proxy password,
+  change that password.
+* **The Sandbox runs your application servers.** The **Apps** tab, on both
+  topologies, lists them; each is started, stopped and restarted on its own,
+  and **Start** starts them with the stack. What each prints is in the log as
+  `App <name>:`.
+* **A person can sign in through an application server.** The Sandbox registers
+  the address the sign-in returns to and hands it to the application as
+  `raposza.unit.oidc.redirect-url`: the web front, the first prefix forwarded to
+  the application, then `/oidc/callback`. No such address was registered.
+* **A LabNet description file starts a whole setup.** **Open description...**
+  in the topology question takes a `*.labnet.json` file and starts LabNet with
+  the file's participants, its Splice version, its DARs - each uploaded to its
+  own participant - its users, its application servers and their web fronts.
+  Edits on the Apps tab are written to the file at Start, and **Export
+  description...** on the Settings tab writes the setup as a new one. `apps/sandbox/README.md` has an example and every
+  property an application is started with. A DAR, a jar or a web root named by
+  Maven coordinate comes from Maven Central when
+  `~/.raposza/labnet/maven.properties` names no repository.
+* **The Sandbox says which description file it starts.** Its full path stands
+  above **Start**, and the main log names it with its sha256 at a start and when
+  a setup is packed for a server. A file you edited outside the window while it
+  was open is not written over: the window asks whether to read it again.
+* **LabNet's web pages ask for a login, and each web front has its own user.**
+  That is every page of Splice on LabNet and every web front of a description.
+  A front's user is named as its host, so you can be signed in to several at
+  once as different users. The **Web** tab shows the user of every page; the
+  password, one for all, is `web.login.password` in the Sandbox's status list. A
+  click copies either. Users and password are in
+  `~/.raposza/labnet/login.properties` (`%APPDATA%\raposza\labnet` on Windows);
+  the first start writes the file, and the log says where.
+* **LabNet takes far less memory.** Canton, Splice, PQS and the OpenID Provider
+  each have a limit now, by the number of participants. A Canton that needs more
+  ends with `OutOfMemoryError` in `canton.out`: give it more with `-Xmx` in
+  `JAVA_TOOL_OPTIONS` before you start the Sandbox.
+* **A setup moves to a server as one file.** **Pack for a server...**, at the
+  bottom of the Settings tab on LabNet, packs the setup with its DARs, its
+  application servers and web fronts, Splice, Canton, the OpenID Provider and
+  the Java they run on. The server needs neither Maven nor the Internet, and
+  `instructions.md` at the top of the file says how to get it going there. The
+  Sandbox names the DARs you uploaded by hand, which are not in the description
+  file.
+  `apps/sandbox/README.md`, "From the Sandbox to a server". On Linux.
+* **Two lights for what your description file starts: AppSrv and Web.**
+  **AppSrv** is its application servers and **Web** its web fronts, on both
+  topologies, and both are grey when it has none. No light is green before what
+  it names serves. On LabNet the light **Web** was Splice's own pages; they
+  count for **Splice** now. **PQS** on LabNet turns green when it reads the
+  ledger, where it did when its process had started.
+* **`LabNet up in` is the last line of a start.** It comes when everything
+  serves - the network, PQS when it is on, every application server and every
+  web front - and the time is counted to then. It came before the application
+  servers had started. `Sandbox started in` on a single participant is the
+  same. When something does not come up there is no such line, and the log says
+  what it was.
+* **The RAWAR server is gone.** The Sandbox no longer listens on
+  `127.0.0.1:31100` and no longer serves the pages in `~/.raposza/rawars`
+  (`%APPDATA%\raposza\rawars` on Windows). The files there are left as they
+  are. Serve such a page as a web front of a description file -
+  `apps/sandbox/README.md`. **RAWAR port** is off the Settings tab, and
+  `port.rawar` in the settings file means nothing any more; the next save leaves
+  it out.
+* **The Workbench is started with `./run-workbench.sh`**, as the Sandbox is with
+  `./run-sandbox.sh`. It was `./run.sh`, which is gone. The arguments are the
+  same.
+* **UI scale.** The gear to the right of the tabs, in the Sandbox and in the
+  Workbench, opens the UI settings. **UI scale** is `Automatic` - the
+  desktop's own - or 100 to 300 %. The window it is chosen on takes it at once,
+  with a stack running too. It is one value for both, so the other one takes it
+  at its next start. It is kept in `ui.properties` in the Raposza directory. On
+  Linux both draw text in greys, without the coloured edges it had.
+* **The Workbench reads the ledger again by itself.** Ticking **Auto reload**
+  reads it at once; while it is ticked, the Workbench looks every 2 seconds
+  whether the ledger of the tab in front has changed, and reads it when it has.
+  The selection, the scroll position and the closed sections stay as they are.
+* **The Workbench's Detail pane shows that its contract was archived.** When a
+  contract on screen is archived, the next reload shows it as such, with the
+  offset and the choice that did it. It went on standing there as active.
+* **The tabs are underlined, and alike in the Sandbox and the Workbench.** The
+  colours of both are Raposza Design's, and a comment in CaQL is blue and in
+  italics.
+* **A right click on an identifier in Detail copies it**, whole also where it is
+  shown short, and also where it is no link. There is no menu any more. The
+  right end of the status bar says `copied`, and whatever else is going on:
+  connecting, reading, connected, or why a reload failed.
+* **The mouse's back button goes back** in the Workbench, as **Back** does.
+* **OK stands left of Cancel in every dialog.** In the Workbench **Connect...**
+  stands at the right.
+* **Templates can be hidden in the Workbench.** **Filter...** below the tree
+  opens a list of patterns such as `Splice*`. What matches is left out of
+  Templates seen and Contracts in every tab, the headings say how many were
+  hidden, and the list is kept for the next start. The box beside the button
+  switches the filter off and on and keeps the list. CaQL still sees everything.
+* **The template column in the Workbench's tree is as wide as the longest name
+  in it**, so the contract ids stand in one column.
+* **The Workbench waits for the Sandbox.** With `--discovery` it can be started
+  first: the window opens, says what it waits for, and connects by itself when
+  the stack runs and its test data is on the ledger. It showed a message and
+  ended. The discovery document has a new key for it, `ready`.
+* **Several tabs that connect at once no longer lose packages.** They share one
+  package cache and wrote the same temporary file, so a tab could skip a
+  package and show its contracts undecoded.
+* **Creating the Pharma test data no longer stops at times with
+  `CONTRACT_NOT_FOUND`.** The story passes from one participant to the other,
+  and a contract could be used before it had reached the second one. The
+  Sandbox now waits for it.
+* **A single participant starts on Canton 3.8.** It ended with `the sandbox
+  died during start-up (exit code 3)`: Canton 3.8 no longer has the sequencer
+  type the Sandbox named. The type is now the one Canton's own sandbox uses.
+* **The SDK box lists a Canton once** that DPM holds in two places.
+* **LabNet's audience is `https://daml.com/jwt/aud/participant/labnet`**; it
+  ended in `localnet`. Tokens from the Sandbox's own provider follow by
+  themselves. With an OpenID Provider of your own, change the audience there,
+  or write the old one in the **Audience** field.
+* **The Sandbox lists the web fronts' URLs** with the other addresses, as
+  `web. ` and the name. A click copies one.
+* **Tables with three columns or more have lines between the columns.**
+* **`FIRST_INSTALL.md` installs Daml SDK 3.8.1 and Splice 0.11.0.**
+
 ## 0.8.0 - 2026-12-13
 
 * **LocalNetND is now called LabNet.** The topology question, the window

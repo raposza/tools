@@ -16,7 +16,6 @@ import com.raposza.api.model.Resolved;
 import com.raposza.api.model.TxTree;
 import com.raposza.api.model.UpdateScan;
 import com.raposza.api.profile.HostProfile;
-import com.raposza.api.profile.HostProfileStore;
 import com.raposza.caql.AuditLog;
 import com.raposza.caql.Binding;
 import com.raposza.caql.CaqlException;
@@ -28,6 +27,7 @@ import com.raposza.caql.RunStatus;
 import com.raposza.caql.Runner;
 import com.raposza.caql.Stmt;
 import com.raposza.caql.Transcript;
+import com.raposza.design.Tokens;
 import com.raposza.jwt.ProfileAuth;
 import com.raposza.jwt.ProfileAuthStore;
 import com.raposza.jwt.TokenParties;
@@ -40,38 +40,30 @@ import com.raposza.types.FilePackageCache;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Point;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
-import javax.swing.JMenuItem;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JEditorPane;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.Timer;
 import javax.swing.event.HyperlinkEvent;
-import javax.swing.text.AttributeSet;
-import javax.swing.text.Element;
 import javax.swing.text.html.HTML;
-import javax.swing.text.html.HTMLDocument;
 import javax.swing.text.html.HTMLEditorKit;
 
 /**
@@ -80,7 +72,7 @@ import javax.swing.text.html.HTMLEditorKit;
  * <h2>Why this is a panel and not the window</h2>
  *
  * It WAS the window. A discovery document describes a topology rather than a
- * participant - LocalNetND publishes three - and the operator asked for one tab
+ * participant - LabNet publishes three - and the operator asked for one tab
  * per participant, each with its own Connect button on top. So everything that
  * belongs to ONE connection moved here and {@link MainWindow} kept only what
  * belongs to the process: the frame, the tab set and the shutdown.
@@ -103,11 +95,11 @@ import javax.swing.text.html.HTMLEditorKit;
  * not after it. It is per pane for the same reason: two tabs on two
  * participants with one bar between them would name neither.
  *
- * The navigator loads once on connect and then only when Reload is pressed. It
- * is NOT refreshed when the read-as selection changes, deliberately: a pane
- * that silently re-scans the ACS every time a party is ticked turns a click
- * into a stream against a production participant. What is shown is what was
- * read, and the Reload button is how it becomes current.
+ * The navigator loads on connect, when another user is chosen, when Auto
+ * reload is ticked and, while it is, when the ledger has moved. That box is
+ * NOT ticked until somebody ticks it, deliberately: a pane that re-scans the
+ * ACS by itself is a stream against a production participant. Without it, what
+ * is shown is what was read.
  *
  * The identity in use is ALWAYS on the status bar, next to the participant and
  * the access mode. A connection whose token is invisible is a connection whose
@@ -123,6 +115,9 @@ final class ParticipantPane extends JPanel {
 
     /** How much of a token source description the status bar carries. */
     private static final int CNT_STATUS_MAX = 90;
+
+    /** How long a notice stands before the state is shown again. */
+    private static final int N_MS_NOTICE = 6000;
 
     /** How many blank lines follow a block, so it does not end on the edge. */
     private static final int CNT_TAIL = 10;
@@ -199,7 +194,7 @@ final class ParticipantPane extends JPanel {
      * what left the editor holding a script this window had written itself
      * whose party ids resolved to nothing.
      */
-    private final transient List<String> lstIdSeen = new ArrayList<>();
+    private final transient Set<String> setIdSeen = new LinkedHashSet<>();
 
     /**
      * How far back the pane remembers. Bounded because every frame holds a
@@ -218,7 +213,22 @@ final class ParticipantPane extends JPanel {
     private final transient Deque<PaneState> lstBack = new ArrayDeque<>();
 
     private final JEditorPane areaResult = new JEditorPane();
-    private final JLabel lblStatus = new JLabel(" not connected");
+    private final JPanel pnlStatus = new JPanel(new BorderLayout());
+
+    /** Left on the bar: which participant this is. */
+    private final JLabel lblStatus = new JLabel();
+
+    /** Right on the bar: what is going on. */
+    private final JLabel lblState = new JLabel("not connected");
+
+    /** What {@link #lblState} goes back to when a notice has stood. */
+    private transient String strStateShown = "not connected";
+
+    private final transient Timer timerNotice =
+            new Timer(N_MS_NOTICE, evt -> lblState.setText(strStateShown));
+
+    /** What the result pane was painted from, its identifiers whole. */
+    private transient String strRawShown = "";
     private final NavigatorPanel navigator = new NavigatorPanel();
     private final AuthPanel auth = new AuthPanel();
     private final TxTreePanel paneTx = new TxTreePanel();
@@ -279,6 +289,12 @@ final class ParticipantPane extends JPanel {
      */
     private transient int cntActivityReq;
 
+    /** Set while {@link #followShown} is asking. */
+    private transient boolean flagFollowing;
+
+    /** Set when the ledger was read once more meanwhile. */
+    private transient boolean flagFollowAgain;
+
 
     /**
      * The cache is per USER, not per profile: a package id is a content hash,
@@ -310,6 +326,39 @@ final class ParticipantPane extends JPanel {
      */
     private transient Discovery discovery;
 
+    /** What every tab shares: the auto reload and the tree's filter. */
+    private final transient ViewPrefs prefs;
+
+    private final JCheckBox chkAutoReload = new JCheckBox("Auto reload");
+
+    /**
+     * Which read of the ledger is the last one asked for. A read that ends
+     * after a later one began, or after the connection went, is dropped.
+     */
+    private transient int numRead;
+
+    private transient boolean flagReading;
+
+    private transient boolean flagCaqlRunning;
+
+    /** Set while this pane's Connect dialog is open. */
+    private transient boolean flagAsking;
+
+    /** Set while the status bar tells that a reload failed. */
+    private transient boolean flagReloadFailed;
+
+    /** The ledger end before the last read, or null when it was not read. */
+    private transient String offsetShown;
+
+    /** The packages {@link #registry} was made from, or null for unknown. */
+    private transient Set<String> setPackageShown;
+
+    /** What could not be read of the packages at the last read of them, or null. */
+    private transient String strUnreadShown;
+
+    /** What the status bar says about the last read that worked. */
+    private transient String strSummaryShown = "connected";
+
 
     /**
      * What this pane is called on its tab.
@@ -337,9 +386,12 @@ final class ParticipantPane extends JPanel {
      *        form; may be empty
      * @param sinkDiscovery what to hand a discovery document to when this
      *        pane's Connect button produces one
+     * @param prefsNew what this pane shares with the window's other tabs
      */
-    ParticipantPane(List<HostProfile> lstProfile, Consumer<Discovery> sinkDiscovery) {
+    ParticipantPane(List<HostProfile> lstProfile, Consumer<Discovery> sinkDiscovery,
+            ViewPrefs prefsNew) {
         super(new BorderLayout());
+        this.prefs = prefsNew;
 
         this.lstProfileAll = lstProfile == null ? List.of() : List.copyOf(lstProfile);
         this.sinkDiscovery = sinkDiscovery;
@@ -349,7 +401,9 @@ final class ParticipantPane extends JPanel {
         add(buildStatus(), BorderLayout.SOUTH);
 
         navigator.onSelect(this::showItem);
-        navigator.onReload(ev -> loadSnapshot());
+        navigator.setFilter(prefs.filterKept(), prefs.flagFilter());
+        navigator.onFilter(this::filterPressed);
+        navigator.onFilterActive(prefs::setFilterOn);
         // A NEW USER REBUILDS THE CLIENT AND NOTHING ELSE. The token is
         // presented per call, so the client could in principle be kept - but
         // the rights it was built against decide what every pane already
@@ -365,7 +419,6 @@ final class ParticipantPane extends JPanel {
         paneCaql.onLink(this::openFromCaql);
         paneCaql.onExpand(this::strExpanded);
 
-        lblStatus.setText("  not connected");
     }
 
 
@@ -385,18 +438,11 @@ final class ParticipantPane extends JPanel {
     private JPanel buildTop() {
         JPanel pnl = new JPanel(new FlowLayout(FlowLayout.LEFT, GuiScale.scale(12),
                 GuiScale.scale(2)));
-        pnl.setBorder(GuiScale.border(6, 8, 2, 8));
-
-        btnConnect.setToolTipText("connect this tab to a participant, or open a"
-                + " discovery endpoint and take a tab per participant in it");
-        btnConnect.addActionListener(ev -> connectPressed());
-        pnl.add(btnConnect);
 
         // `Ask the ledger` IS GONE - operator instruction, 2026-08-24. CaqL
         // will carry identifier resolution, and a box that resolves one id is
         // not worth the two text fields beside it being mistaken for it. The
         // navigator's filter stays; nothing else here reaches the participant.
-        pnl.add(new JLabel("Session"));
         pnl.add(picker);
 
         // `Short ids` IS PER PANE, and it was global when there was one pane.
@@ -407,7 +453,28 @@ final class ParticipantPane extends JPanel {
         chkShortIds.setToolTipText("show ids as head[...]tail, and a party as hint::[...]tail");
         pnl.add(chkShortIds);
 
-        return pnl;
+        // THE BOX ALONE - the owner's instruction, 2026-12-18. It reads
+        // whenever the ledger has moved and holds for every tab, and ticking
+        // it reads at once: what a Reload button beside it did is one tick.
+        chkAutoReload.setToolTipText("read the tab in front again whenever its ledger has"
+                + " changed, looked at every " + MainWindow.N_MS_AUTO_RELOAD / 1000 + " s");
+        chkAutoReload.setSelected(prefs.flagAutoReload());
+        chkAutoReload.addActionListener(ev -> prefs.setAutoReload(chkAutoReload.isSelected()));
+        pnl.add(chkAutoReload);
+
+        // CONNECT AT THE RIGHT - the owner's instruction, 2026-12-18.
+        btnConnect.setToolTipText("connect this tab to a participant, or open a"
+                + " discovery endpoint and take a tab per participant in it");
+        btnConnect.addActionListener(ev -> connectPressed());
+        JPanel pnlRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, GuiScale.scale(12),
+                GuiScale.scale(2)));
+        pnlRight.add(btnConnect);
+
+        JPanel pnlTop = new JPanel(new BorderLayout());
+        pnlTop.setBorder(GuiScale.border(6, 8, 2, 8));
+        pnlTop.add(pnl, BorderLayout.CENTER);
+        pnlTop.add(pnlRight, BorderLayout.EAST);
+        return pnlTop;
     }
 
 
@@ -464,7 +531,9 @@ final class ParticipantPane extends JPanel {
         tabs.addTab("CaQL", paneCaql);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, navigator, tabs);
-        split.setDividerLocation(navigator.cntWidthWanted());
+        // PLACED ONCE, the same on every tab, and then only a hand moves it -
+        // the owner's instruction, 2026-12-18.
+        split.setDividerLocation(navigator.cntWidthStart());
         split.setResizeWeight(0);
         split.setBorder(null);
         return split;
@@ -500,20 +569,9 @@ final class ParticipantPane extends JPanel {
         });
         // A right-click is not a hyperlink activation, so the listener above
         // never sees one and the two do not compete.
-        areaResult.addMouseListener(new MouseAdapter() {
-
-            @Override
-            public void mousePressed(MouseEvent ev) {
-                popupCopy(ev);
-            }
-
-
-            @Override
-            public void mouseReleased(MouseEvent ev) {
-                popupCopy(ev);
-            }
-
-        });
+        IdCopy.install(areaResult, () -> strRawShown, chkShortIds::isSelected,
+                strId -> notice("copied"));
+        paneTx.onCopied(strId -> notice("copied"));
         setPane("Pick a participant and press Connect.");
 
         JScrollPane scroll = new JScrollPane(areaResult);
@@ -527,12 +585,26 @@ final class ParticipantPane extends JPanel {
 
 
     private JPanel buildStatus() {
-        JPanel pnl = new JPanel(new BorderLayout());
-        lblStatus.setOpaque(true);
-        lblStatus.setForeground(Color.WHITE);
-        lblStatus.setPreferredSize(GuiScale.dim(10, 26));
-        pnl.add(lblStatus, BorderLayout.CENTER);
-        return pnl;
+        pnlStatus.setBackground(Tokens.COL_STOPPED);
+        pnlStatus.setBorder(GuiScale.border(0, 8, 0, 8));
+        pnlStatus.setPreferredSize(GuiScale.dim(10, 26));
+        lblStatus.setForeground(Tokens.COL_SURFACE);
+        lblState.setForeground(Tokens.COL_SURFACE);
+        pnlStatus.add(lblStatus, BorderLayout.CENTER);
+        pnlStatus.add(lblState, BorderLayout.EAST);
+        timerNotice.setRepeats(false);
+        return pnlStatus;
+    }
+
+
+    /**
+     * Says something once, at the right of the bar.
+     *
+     * @param strWhat what happened
+     */
+    private void notice(String strWhat) {
+        lblState.setText(strWhat);
+        timerNotice.restart();
     }
 
 
@@ -545,25 +617,28 @@ final class ParticipantPane extends JPanel {
         if (profile == null)
             return;
 
-        String strColour = profile.strColour() == null || profile.strColour().isBlank()
-                ? HostProfileStore.defaultColour(profile.mode())
-                : profile.strColour();
-
-        Color colour;
-        try {
-            colour = Color.decode(strColour);
+        Color colour = profile.canSubmit() ? Tokens.COL_OK : Tokens.COL_BAD;
+        // THE USER'S OWN from the catalogue is painted as it is written there.
+        if (profile.strColour() != null && !profile.strColour().isBlank()) {
+            try {
+                colour = Color.decode(profile.strColour());
+            }
+            catch (NumberFormatException ex) {
+                colour = Tokens.COL_STOPPED;
+            }
         }
-        catch (NumberFormatException ex) {
-            colour = Color.DARK_GRAY;
-        }
 
-        lblStatus.setBackground(colour);
-        // WHERE, and nothing else. The bar used to carry the access mode and
+        pnlStatus.setBackground(colour);
+        // WHERE ON THE LEFT, WHAT IS GOING ON ON THE RIGHT - the owner's
+        // instruction, 2026-12-18. The bar used to carry the access mode and
         // then a tally of everything the read returned - all of which is on
         // screen in the tree a few pixels above it. What is NOWHERE else is
         // which participant this window is actually talking to.
-        lblStatus.setText("  " + profile.nameDisplay() + "   " + strWhat
-                + "   " + profile.nameHost() + ":" + profile.portLedger());
+        lblStatus.setText(profile.nameDisplay() + "   " + profile.nameHost() + ":"
+                + profile.portLedger());
+        strStateShown = strWhat;
+        timerNotice.stop();
+        lblState.setText(strWhat);
     }
 
 
@@ -582,7 +657,13 @@ final class ParticipantPane extends JPanel {
     void connectPressed() {
         ConnectDialog dlg = new ConnectDialog(SwingUtilities.getWindowAncestor(this),
                 auth, lstProfileAll);
-        dlg.setVisible(true);
+        this.flagAsking = true;
+        try {
+            dlg.setVisible(true);
+        }
+        finally {
+            this.flagAsking = false;
+        }
 
         ConnectDialog.Choice choice = dlg.choice();
         if (choice == null)
@@ -640,6 +721,15 @@ final class ParticipantPane extends JPanel {
      */
     void showProblem(String strWhat) {
         showText(strWhat);
+    }
+
+
+    /**
+     * @return whether the user is choosing, or has chosen, what this pane is
+     *         for, so that nothing else may decide it
+     */
+    boolean isTaken() {
+        return flagAsking || profileChosen != null;
     }
 
 
@@ -787,7 +877,7 @@ final class ParticipantPane extends JPanel {
                     if (flagFresh) {
                         paneCaql.setParams(List.of());
                         paneCaql.clearResult();
-                        lstIdSeen.clear();
+                        setIdSeen.clear();
                     }
 
                     List<PartyInfo> lstParty = (List<PartyInfo>) arrOut[2];
@@ -825,13 +915,13 @@ final class ParticipantPane extends JPanel {
                             idUserWanted == null ? idUserActive(sourceUsed) : idUserWanted,
                             tokens.canChoose());
 
-                    showProfileColour(profile, "connected on");
+                    showProfileColour(profile, "connected");
                     showText("Connected.\n\nledger id      " + orRefused(info.idLedger())
                             + "\nparticipant id " + orRefused(info.idParticipant())
                             + "\napi version    "
                             + info.versionApi() + "\ngeneration     " + info.generation()
                             + noteParties(strProblemParty, lstParty)
-                            + "\n\nPick something on the left, or paste an identifier above.");
+                            + "\n\nPick something on the left. A right click on an id copies it.");
 
                     loadSnapshot();
                 }
@@ -915,6 +1005,20 @@ final class ParticipantPane extends JPanel {
     }
 
 
+    /** Why the ledger is read. */
+    private enum Reading {
+
+        /** A connection or another user: everything starts afresh. */
+        FIRST,
+
+        /** Asked for: read whatever the ledger says, and keep the place. */
+        RELOAD,
+
+        /** The timer's: read only when something has moved. */
+        AUTO
+    }
+
+
     /**
      * Fills the navigator. Reads as whatever the picker currently has selected,
      * which on a fresh connection is everything.
@@ -923,21 +1027,112 @@ final class ParticipantPane extends JPanel {
         if (client == null)
             return;
 
-        LedgerClient_i clientRead = client;
-        List<String> lstPartyRead = lstPartyOfUser();
         navigator.setSnapshot(null);
         showProfileColour(profileActive, "reading ledger...");
+        readLedger(Reading.FIRST);
+    }
+
+
+    /**
+     * Auto reload was ticked: read now, whether or not the ledger has moved.
+     * Without a connection it tries the last one again.
+     */
+    void reloadNow() {
+        if (client == null)
+            connect(false);
+        else
+            readLedger(Reading.RELOAD);
+    }
+
+
+    /**
+     * The window's timer, for the tab in front. Does nothing while a read or
+     * a script is under way: the next tick is soon enough.
+     */
+    void autoReload() {
+        if (client != null && !flagReading && !flagCaqlRunning)
+            readLedger(Reading.AUTO);
+    }
+
+
+    /** What the tabs share was changed, on this one or on another. */
+    void prefsChanged() {
+        chkAutoReload.setSelected(prefs.flagAutoReload());
+        navigator.setFilter(prefs.filterKept(), prefs.flagFilter());
+        // THE FIRST PATTERN RAISES THE CAP, so what it made room for has to
+        // be read.
+        if (client != null && snapshotShown != null && snapshotShown.cntLimit() != cntLimit())
+            readLedger(Reading.RELOAD);
+    }
+
+
+    private int cntLimit() {
+        return prefs.filter().isEmpty() ? LedgerSnapshot.CNT_LIMIT_DEFAULT
+                : LedgerSnapshot.CNT_LIMIT_FILTERED;
+    }
+
+
+    private void filterPressed() {
+        List<String> lstPattern = TemplateFilterDialog.ask(
+                SwingUtilities.getWindowAncestor(this), prefs.filterKept());
+        if (lstPattern != null)
+            prefs.setHidden(lstPattern);
+    }
+
+
+    /**
+     * Reads the ledger and shows what it holds.
+     *
+     * A FIRST READ SURVIVES WHAT A PARTICIPANT REFUSES, section by section -
+     * {@link LedgerSnapshot}. A reload does not: the tree already shows an
+     * answer, and replacing it with the sections of a participant that went
+     * away would empty the window for one lost connection. It stays, and the
+     * status bar says why.
+     *
+     * @param reading why
+     */
+    private void readLedger(Reading reading) {
+        LedgerClient_i clientRead = client;
+        List<String> lstPartyRead = lstPartyOfUser();
+        int cntLimitRead = cntLimit();
+        boolean flagFirst = reading == Reading.FIRST;
+        boolean flagAuto = reading == Reading.AUTO;
+        String offsetHeld = flagAuto ? offsetShown : null;
+        Set<String> setPackageHeld = setPackageShown;
+        int numReadHere = ++numRead;
+        flagReading = true;
 
         new SwingWorker<Loaded, LedgerSnapshot>() {
 
             @Override
             protected Loaded doInBackground() {
+                // THE END BEFORE THE CONTRACTS. What is written in between is
+                // in this read or makes the next one differ, never neither.
+                String offsetNow = null;
+                try {
+                    offsetNow = clientRead.ledgerEnd();
+                }
+                catch (RuntimeException ex) {
+                    if (!flagFirst)
+                        throw ex;
+                }
+                Set<String> setPackageNow = setPackageOf(clientRead);
+                boolean flagSamePackages = flagAuto && (setPackageNow == null
+                        || setPackageNow.equals(setPackageHeld));
+                if (flagSamePackages && offsetHeld != null && offsetHeld.equals(offsetNow))
+                    return null;
+
                 LedgerSnapshot snapshot = LedgerSnapshot.load(clientRead, lstPartyRead,
-                        LedgerSnapshot.CNT_LIMIT_DEFAULT);
+                        cntLimitRead);
+                if (!flagFirst && !lstPartyRead.isEmpty() && snapshot.strProblemContract() != null)
+                    throw new LedgerException(snapshot.strProblemContract());
                 // THE STARTER SCRIPT NEEDS THE PARTIES, NOT THE PACKAGES - his
                 // finding on the WinVM, 2026-10-30: the CaQL script arrived
                 // with a delay, because it waited for every package to decode.
-                publish(snapshot);
+                if (flagFirst)
+                    publish(snapshot);
+                if (flagSamePackages)
+                    return new Loaded(snapshot, null, null, offsetNow, setPackageNow);
 
                 // Packages are read on the SAME pass, and a failure here is
                 // carried rather than thrown - for the reason every section of
@@ -947,49 +1142,46 @@ final class ParticipantPane extends JPanel {
                     List<String> lstUnread = new ArrayList<>();
                     TypeRegistry_i registryNew = RegistryLoader.load(clientRead, cachePackage,
                             decoderLf, lstUnread::add);
-                    return new Loaded(snapshot, registryNew,
-                            MainWindow.count(cachePackage.ids().size(), "package", "packages")
-                                    + "   "
-                                    + MainWindow.count(registryNew.templates().size(),
-                                            "template known", "templates known"),
-                            strUnread(lstUnread.size()));
+                    return new Loaded(snapshot, registryNew, strUnread(lstUnread.size()),
+                            offsetNow, setPackageNow);
                 }
                 catch (RuntimeException ex) {
-                    return new Loaded(snapshot, null, "packages: " + LedgerSnapshot.describe(ex),
-                            null);
+                    return new Loaded(snapshot, null,
+                            "packages: " + LedgerSnapshot.describe(ex), offsetNow, null);
                 }
             }
 
 
             @Override
             protected void process(List<LedgerSnapshot> lstSnapshot) {
-                if (lstSnapshot.isEmpty())
+                if (lstSnapshot.isEmpty() || numReadHere != numRead)
                     return;
-                LedgerSnapshot snapshot = lstSnapshot.get(lstSnapshot.size() - 1);
-                paneCaql.setScriptIfEmpty(AviationScript.strFor(snapshot));
-                paneCaql.setScriptIfEmpty(PharmaScript.strFor(snapshot));
+                seedScript(lstSnapshot.get(lstSnapshot.size() - 1));
             }
 
 
             @Override
             protected void done() {
+                if (numReadHere != numRead)
+                    return;
+                flagReading = false;
                 try {
                     Loaded loaded = get();
-                    LedgerSnapshot snapshot = loaded.snapshot();
-                    registry = loaded.registry();
-                    navigator.setSnapshot(snapshot);
-                    snapshotShown = snapshot;
-                    remember(snapshot);
-                    paneCaql.setScriptIfEmpty(AviationScript.strFor(snapshot));
-                    paneCaql.setScriptIfEmpty(PharmaScript.strFor(snapshot));
-                    String strSummary = summary(snapshot, loaded.strPackages());
-                    if (loaded.strUnread() != null)
-                        strSummary += "   " + loaded.strUnread();
-                    showProfileColour(profileActive, strSummary);
+                    if (loaded != null)
+                        showLoaded(loaded, reading);
+                    else if (flagReloadFailed)
+                        showProfileColour(profileActive, strSummaryShown);
+                    flagReloadFailed = false;
                 }
                 catch (Exception ex) {
-                    showProfileColour(profileActive, "READ FAILED");
-                    showText("Could not read the ledger.\n\n" + describe(ex));
+                    if (flagFirst) {
+                        showProfileColour(profileActive, "READ FAILED");
+                        showText("Could not read the ledger.\n\n" + describe(ex));
+                        return;
+                    }
+                    flagReloadFailed = true;
+                    showProfileColour(profileActive, "RELOAD FAILED: "
+                            + clip(describe(ex).replaceAll("\\s+", " ")));
                 }
             }
 
@@ -998,17 +1190,101 @@ final class ParticipantPane extends JPanel {
 
 
     /**
-     * What one Reload produced. The navigator's read and the type registry come
+     * @param clientRead the participant
+     * @return its packages, or null when it would not list them
+     */
+    private static Set<String> setPackageOf(LedgerClient_i clientRead) {
+        try {
+            return Set.copyOf(clientRead.packageIds());
+        }
+        catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+
+    /**
+     * @param loaded what a read produced
+     * @param reading why it was read
+     */
+    private void showLoaded(Loaded loaded, Reading reading) {
+        LedgerSnapshot snapshot = loaded.snapshot();
+        boolean flagRegistry = loaded.registry() != null || loaded.strUnread() != null;
+        if (flagRegistry || reading == Reading.FIRST)
+            registry = loaded.registry();
+        offsetShown = loaded.offsetEnd();
+        setPackageShown = loaded.setPackage();
+
+        if (reading == Reading.FIRST)
+            navigator.setSnapshot(snapshot);
+        else if (!snapshot.equals(snapshotShown))
+            navigator.refresh(snapshot);
+        snapshotShown = snapshot;
+        remember(snapshot);
+        List<String> lstPartyBefore = lstPartyOfUser();
+        useUsers(snapshot);
+        // NOT FROM THE TIMER: an editor that was emptied on purpose would
+        // fill again by itself.
+        if (reading != Reading.AUTO)
+            seedScript(snapshot);
+
+        if (flagRegistry || reading == Reading.FIRST)
+            strUnreadShown = loaded.strUnread();
+        strSummaryShown = summary(snapshot)
+                + (strUnreadShown == null ? "" : ", " + strUnreadShown);
+        showProfileColour(profileActive, strSummaryShown);
+        followShown();
+        // A RIGHT THAT WAS GRANTED shows in the same read as the contracts it
+        // opens, which were asked for without it - and granting one does not
+        // move the ledger, so no later look would find them.
+        if (reading != Reading.FIRST && !lstPartyBefore.equals(lstPartyOfUser()))
+            readLedger(Reading.RELOAD);
+    }
+
+
+    private void seedScript(LedgerSnapshot snapshot) {
+        paneCaql.setScriptIfEmpty(AviationScript.strFor(snapshot));
+        paneCaql.setScriptIfEmpty(PharmaScript.strFor(snapshot));
+    }
+
+
+    /**
+     * A user made after the connection is on offer after the next read that
+     * was allowed to list them, and a right that was granted is used.
+     *
+     * @param snapshot what was read
+     */
+    private void useUsers(LedgerSnapshot snapshot) {
+        if (snapshot.strProblemUser() != null || snapshot.lstUser().isEmpty())
+            return;
+        List<String> lstBefore = MintTokens.lstIdOf(lstUserInfo);
+        lstUserInfo = snapshot.lstUser();
+        List<String> lstNow = MintTokens.lstIdOf(lstUserInfo);
+        String idUser = picker.selected();
+        if (lstNow.equals(lstBefore) || tokens == null || !tokens.canChoose()
+                || !lstNow.contains(idUser))
+            return;
+        String strUrlMint = discovery == null ? null : discovery.strUrlMintToken();
+        tokens = strUrlMint == null ? new OpenUsers(lstUserInfo)
+                : new MintTokens(strUrlMint, lstUserInfo);
+        picker.setUsers(tokens.lstUser(), idUser, true);
+    }
+
+
+    /**
+     * What one read produced. The navigator's read and the type registry come
      * off the same connection, so they arrive together and the operator reads
      * ONE status line rather than watching two race.
      *
      * @param snapshot the navigator's read
      * @param registry the registry over the decoded packages, null when they
-     *        could not be read
-     * @param strPackages what to show about them, counts or the reason
+     *        could not be read or were not read again
+     * @param strUnread what could not be read of them, or null
+     * @param offsetEnd the ledger end before the read, or null
+     * @param setPackage the packages the registry was made from, or null
      */
-    private record Loaded(LedgerSnapshot snapshot, TypeRegistry_i registry, String strPackages,
-            String strUnread) {}
+    private record Loaded(LedgerSnapshot snapshot, TypeRegistry_i registry, String strUnread,
+            String offsetEnd, Set<String> setPackage) {}
 
 
     /**
@@ -1039,14 +1315,13 @@ final class ParticipantPane extends JPanel {
      * contradiction has been told something wrong.
      *
      * @param snapshot what was read
-     * @param strPackages the package counts, or why there are none
      * @return the counts, with the cap called out because a truncated listing
      *         that does not say so is a wrong answer
      */
-    private String summary(LedgerSnapshot snapshot, String strPackages) {
+    private static String summary(LedgerSnapshot snapshot) {
         return snapshot.flagCapped()
-                ? "connected, READ CAPPED at " + snapshot.cntLimit() + ", on"
-                : "connected on";
+                ? "connected, READ CAPPED at " + snapshot.cntLimit()
+                : "connected";
     }
 
 
@@ -1149,8 +1424,12 @@ final class ParticipantPane extends JPanel {
     }
 
 
-    /** Back to the previous pane, exactly as it was, with no ledger call. */
-    private void back() {
+    /**
+     * Back to the previous pane as it was, with no ledger call - but for a
+     * contract the last read no longer lists, which {@link #followShown} asks
+     * about.
+     */
+    void back() {
         if (lstBack.isEmpty())
             return;
 
@@ -1162,7 +1441,104 @@ final class ParticipantPane extends JPanel {
         paint();
         ((CardLayout) pnlResult.getLayout()).show(pnlResult, CARD_TEXT);
         btnBack.setEnabled(!lstBack.isEmpty());
+        followShown();
     }
+
+
+    /**
+     * THE PANE FOLLOWS THE LEDGER AS THE TREE DOES - found on 2026-12-23: a
+     * contract that was archived went from the tree and stood in Detail as
+     * active. It stays on screen, because what became of it is what the
+     * reader wants to know, and it is shown as {@link ContractFate} finds it,
+     * its activity read again.
+     *
+     * NOTHING IS BROUGHT TO THE FRONT: neither the tab nor the card, which may
+     * show a transaction.
+     */
+    private void followShown() {
+        Contract contract = contractShown;
+        LedgerSnapshot snapshot = snapshotShown;
+        LedgerClient_i clientRead = client;
+        if (clientRead == null || !ContractFate.isMissing(contract, snapshot))
+            return;
+        // ONE AT A TIME: on a busy ledger a new one with every read would
+        // drop each answer before it is shown.
+        if (flagFollowing) {
+            flagFollowAgain = true;
+            return;
+        }
+        flagFollowing = true;
+        List<String> lstPartyRead = lstPartyOfUser();
+        String idUser = idUserPicked();
+        String offsetEnd = offsetShown;
+        // AN ACTIVITY READ UNDER WAY began before the archive and is dropped.
+        int cntThis = ++cntActivityReq;
+
+        new SwingWorker<Followed, Void>() {
+
+            @Override
+            protected Followed doInBackground() {
+                UpdateScan scan = null;
+                String strProblem = null;
+                try {
+                    scan = clientRead.updates(contract.offsetCreated(), null, lstPartyRead,
+                            ContractActivity.CNT_SCAN_DEFAULT);
+                }
+                catch (RuntimeException ex) {
+                    strProblem = describe(ex);
+                }
+                Contract contractNow = ContractFate.now(contract, snapshot, scan, offsetEnd);
+                return new Followed(contractNow, scan == null
+                        ? ContractActivity.textProblem(contractNow, idUser, strProblem)
+                        : ContractActivity.text(contractNow, scan, idUser));
+            }
+
+
+            @Override
+            protected void done() {
+                flagFollowing = false;
+                if (cntThis == cntActivityReq && client == clientRead)
+                    showFollowed(contract, this);
+                if (flagFollowAgain) {
+                    flagFollowAgain = false;
+                    followShown();
+                }
+            }
+
+        }.execute();
+    }
+
+
+    /**
+     * @param contract the contract that was asked about, which is still shown
+     * @param worker the read, which has ended
+     */
+    private void showFollowed(Contract contract, SwingWorker<Followed, Void> worker) {
+        String strBase = strRawBase;
+        String strActivity;
+        try {
+            Followed followed = worker.get();
+            if (followed.contract() != contract) {
+                contractShown = followed.contract();
+                idSelf = contract.idContract();
+                strBase = text.text(new Resolved.AsContract(followed.contract()));
+            }
+            strActivity = followed.strActivity();
+        }
+        catch (Exception ex) {
+            strActivity = ContractActivity.textProblem(contract, idUserPicked(), describe(ex));
+        }
+        // THE SAME TEXT IS NOT PAINTED AGAIN: painting goes to the top.
+        if (strBase.equals(strRawBase) && strActivity.equals(strRawActivity))
+            return;
+        strRawBase = strBase;
+        strRawActivity = strActivity;
+        paint();
+    }
+
+
+    /** What became of the contract on screen, and its activity. */
+    private record Followed(Contract contract, String strActivity) {}
 
 
     /**
@@ -1177,68 +1553,6 @@ final class ParticipantPane extends JPanel {
      *
      * @param strHref `kind:value`, as LinkText wrote it
      */
-    /**
-     * Offers the identifier under the pointer to the clipboard.
-     *
-     * THE WHOLE VALUE, never what is on screen. `Short ids` displays
-     * `00e2[...]5c2f`, which is unusable anywhere else, while the anchor has
-     * carried the full id all along - so a copy off this pane pastes into a
-     * cURL command whether or not the shortening is on.
-     *
-     * Both mouse events ask, because the platform decides which of them is
-     * the popup trigger and X11 and Windows do not agree.
-     *
-     * @param ev the mouse event
-     */
-    private void popupCopy(MouseEvent ev) {
-        if (!ev.isPopupTrigger())
-            return;
-
-        String strValue = strLinkAt(ev.getPoint());
-        if (strValue == null)
-            return;
-
-        JPopupMenu menu = new JPopupMenu();
-        JMenuItem itemCopy = new JMenuItem("Copy " + ShortIds.text(strValue));
-        itemCopy.setToolTipText(strValue);
-        itemCopy.addActionListener(evAct -> Toolkit.getDefaultToolkit()
-                .getSystemClipboard().setContents(new StringSelection(strValue),
-                        null));
-        menu.add(itemCopy);
-        menu.show(areaResult, ev.getX(), ev.getY());
-    }
-
-
-    /**
-     * @param pt where in the pane
-     * @return the full identifier of the link under that point, or null when
-     *         there is no link there
-     */
-    private String strLinkAt(Point pt) {
-        if (!(areaResult.getDocument() instanceof HTMLDocument doc))
-            return null;
-
-        int idxAt = areaResult.viewToModel2D(pt);
-        if (idxAt < 0)
-            return null;
-
-        Element elem = doc.getCharacterElement(idxAt);
-        Object objAnchor = elem.getAttributes().getAttribute(HTML.Tag.A);
-        if (!(objAnchor instanceof AttributeSet setAnchor))
-            return null;
-
-        Object objHref = setAnchor.getAttribute(HTML.Attribute.HREF);
-        if (objHref == null)
-            return null;
-
-        // `kind:value`, and a template id carries colons of its own - so the
-        // FIRST one separates and the rest belong to the value.
-        String strHref = objHref.toString();
-        int idxSep = strHref.indexOf(':');
-        return idxSep < 0 ? strHref : strHref.substring(idxSep + 1);
-    }
-
-
     private void openLink(String strHref) {
         LedgerClient_i clientRead = client;
         if (strHref == null || clientRead == null)
@@ -1469,6 +1783,7 @@ final class ParticipantPane extends JPanel {
     private void paint() {
         String strRaw = (strRawActivity.isEmpty() ? strRawBase
                 : strRawBase + "\n" + strRawActivity) + STR_TAIL;
+        strRawShown = strRaw;
         areaResult.setText(LinkText.html(strRaw, chkShortIds.isSelected(), idSelf));
         areaResult.setCaretPosition(0);
     }
@@ -1625,13 +1940,13 @@ final class ParticipantPane extends JPanel {
     private void runCaql(String strScript) {
         if (client == null) {
             paneCaql.setResult(CaqlResults.textProblem("Not connected."
-                    + " Use Connection > Connect... first."));
+                    + " Press Connect... first."));
             return;
         }
         if (registry == null) {
             paneCaql.setResult(CaqlResults.textProblem("The packages on this participant could"
                     + " not be read, so template and choice names cannot be resolved. Press"
-                    + " Reload in the Ledger tab."));
+                    + " Connect... to read them again."));
             return;
         }
 
@@ -1681,6 +1996,7 @@ final class ParticipantPane extends JPanel {
         // component's state and is not touched from another thread.
         List<Binding> lstSeed = paneCaql.lstParam();
         paneCaql.setBusy(true);
+        flagCaqlRunning = true;
         paneCaql.progressStart(CaqlResults.strProgressHead(lstStmt.size(), idUserRun));
 
         // PROGRESS LINE BY LINE - his instruction, 2026-10-04. Each statement
@@ -1735,6 +2051,7 @@ final class ParticipantPane extends JPanel {
             @Override
             protected void done() {
                 paneCaql.setBusy(false);
+                flagCaqlRunning = false;
                 Transcript transcript;
                 try {
                     transcript = get();
@@ -1780,7 +2097,9 @@ final class ParticipantPane extends JPanel {
     private void refreshAfter(Transcript transcript) {
         for (Entry entry : transcript.lstEntry()) {
             if (entry.status() == RunStatus.COMMITTED) {
-                loadSnapshot();
+                // NULL WHEN THE CONNECTION WENT while the script ran.
+                if (client != null)
+                    readLedger(Reading.RELOAD);
                 return;
             }
         }
@@ -1861,29 +2180,24 @@ final class ParticipantPane extends JPanel {
      *        held
      */
     private void keep(String idAt) {
-        if (idAt != null && !idAt.isBlank() && !lstIdSeen.contains(idAt))
-            lstIdSeen.add(idAt);
+        if (idAt != null && !idAt.isBlank())
+            setIdSeen.add(idAt);
     }
 
 
     private List<String> lstIdKnown() {
-        List<String> lstOut = new ArrayList<>(lstPartyHosted);
-        for (String idSeen : lstIdSeen) {
-            if (!lstOut.contains(idSeen))
-                lstOut.add(idSeen);
-        }
+        Set<String> setOut = new LinkedHashSet<>(lstPartyHosted);
+        setOut.addAll(setIdSeen);
         if (snapshotShown == null)
-            return lstOut;
+            return new ArrayList<>(setOut);
 
         for (PartyInfo party : snapshotShown.lstParty()) {
-            if (!lstOut.contains(party.idParty()))
-                lstOut.add(party.idParty());
+            setOut.add(party.idParty());
         }
         for (Contract contract : snapshotShown.lstContract()) {
-            if (!lstOut.contains(contract.idContract()))
-                lstOut.add(contract.idContract());
+            setOut.add(contract.idContract());
         }
-        return lstOut;
+        return new ArrayList<>(setOut);
     }
 
 
@@ -2093,6 +2407,12 @@ final class ParticipantPane extends JPanel {
 
     private void closeClient() {
         closeQuietly();
+        // A READ STILL UNDER WAY is of the connection that just went.
+        numRead++;
+        flagReading = false;
+        flagReloadFailed = false;
+        offsetShown = null;
+        setPackageShown = null;
         navigator.setSnapshot(null);
     }
 

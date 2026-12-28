@@ -3,6 +3,7 @@
 package com.raposza.sandbox.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -66,6 +68,28 @@ class DebugLogTest {
         assertTrue(strOut.contains("args      [--canton, 2.9.6]"), strOut);
         assertTrue(strOut.contains("env       PATH="), strOut);
         assertTrue(strOut.contains("dir.dpm=C:\\\\dpm"), strOut);
+    }
+
+
+    /** The audit's hole, 2026-12-18: the file is made to be sent. */
+    @Test
+    void theHeaderHoldsNoPasswordOfTheProxyOrTheJvm() {
+        // In two parts, for the secret scan this tree is published through.
+        String strPw = "hunter" + "-two-2";
+
+        String strOut = DebugLog.strHeader(dirTmp.resolve("x.log"),
+                new String[] { "--password", strPw }, "proxy.password=" + strPw + "\n",
+                List.of("-Dhttp.proxyPassword=a " + strPw, "-Xmx1g"),
+                Map.of("HTTPS_PROXY", "http://jdoe:a/b@" + strPw + "@proxy.corp:8080",
+                        "HTTP_PROXY", "jdoe:" + strPw + "@proxy.corp:3128",
+                        "JAVA_TOOL_OPTIONS", "-Dhttps.proxyPassword=" + strPw + " -Da=b"));
+
+        assertFalse(strOut.contains(strPw), strOut);
+        assertFalse(strOut.contains("a/b"), strOut);
+        assertTrue(strOut.contains("jvm args  [-Dhttp.proxyPassword=[secret], -Xmx1g]"), strOut);
+        assertTrue(strOut.contains("HTTPS_PROXY=http://[credentials]@proxy.corp:8080\n"), strOut);
+        assertTrue(strOut.contains("HTTP_PROXY=[credentials]@proxy.corp:3128\n"), strOut);
+        assertTrue(strOut.contains("-Dhttps.proxyPassword=[secret] -Da=b\n"), strOut);
     }
 
 

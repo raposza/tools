@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.runtime.db.PostgresCoordinates;
 import com.raposza.labnet.LocalNetPorts;
 import com.raposza.labnet.LocalNetSpec;
@@ -16,7 +16,7 @@ import com.raposza.runtime.port.PortClass;
 import org.junit.jupiter.api.Test;
 
 /**
- * PQS on LocalNetND: the participant it reads, the ports it takes and the
+ * PQS on LabNet: the participant it reads, the ports it takes and the
  * database it writes, all off the stack's own block rather than off literals.
  *
  * Author Claude/bentzn

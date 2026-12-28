@@ -21,6 +21,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTable;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
 
@@ -48,14 +49,10 @@ import javax.swing.border.Border;
  * The fourth, `TitlePane.menuBarEmbedded`, needs FlatLaf window decorations and
  * is not used here at all.
  *
- * <h2>Scaling, and the defect this does NOT repeat</h2>
+ * <h2>Scaling</h2>
  *
- * `WorkbenchApp` sets `sun.java2d.uiScale=2` unconditionally, which hardcodes a
- * 4k assumption onto every machine including the laptop - the standing gap
- * named in section 7 of the guideline. This window sets NEITHER scaling
- * property unless one was already given on the command line, so the JRE's own
- * detection stands and `-Dsun.java2d.uiScale=2` still works for anyone who
- * wants it.
+ * None is set here. The desktop's own stands unless the UI settings name
+ * another, which `UiSettings` applies before the toolkit starts.
  *
  * Author Claude/bentzn
  */
@@ -163,11 +160,21 @@ public final class GuiTheme {
         UIManager.put("TextComponent.arc", Tokens.N_ARC_TEXT);
         UIManager.put("CheckBox.arc", Tokens.N_ARC_CHECK);
         UIManager.put("ProgressBar.arc", Tokens.N_ARC_PROGRESS);
+        // OK LEFT OF CANCEL on every platform - the owner's rule, 2026-12-18.
+        UIManager.put("OptionPane.isYesLast", Boolean.FALSE);
         UIManager.put("Component.focusWidth", 1);
         UIManager.put("Component.innerFocusWidth", 0);
         UIManager.put("Component.arrowType", "chevron");
         UIManager.put("ScrollBar.width", 12);
         UIManager.put("ScrollBar.thumbArc", 999);
+        // ONE KIND OF TAB, underlined, in every product - the design package's
+        // guideline, section 3. Unscaled: FlatLaf scales these itself.
+        UIManager.put("TabbedPane.tabType", "underlined");
+        UIManager.put("TabbedPane.tabHeight", Tokens.N_TAB_HEIGHT);
+        UIManager.put("TabbedPane.tabSelectionHeight", Tokens.N_TAB_UNDERLINE);
+        UIManager.put("TabbedPane.underlineColor", Tokens.COL_ACCENT);
+        UIManager.put("TabbedPane.contentSeparatorHeight", 1);
+        UIManager.put("TabbedPane.showTabSeparators", Boolean.FALSE);
 
         // INTER - D-848. A PREFERRED family, not a defaultFont: FlatLaf keeps
         // the size and scale it derives from the desktop font and swaps only
@@ -319,6 +326,20 @@ public final class GuiTheme {
 
 
     /**
+     * Lines between the columns, for a table of three or more - the owner's
+     * instruction, 2026-12-18. The width is given to the cells' spacing too:
+     * with none the cells are painted over the lines.
+     *
+     * @param table the table
+     */
+    static void columnLines(JTable table) {
+        table.setShowVerticalLines(true);
+        table.setIntercellSpacing(new Dimension(1, table.getIntercellSpacing().height));
+        table.setGridColor(colCardBorder());
+    }
+
+
+    /**
      * A pill. A panel with the style and a plain label inside it, which is
      * mechanic 2 of the guideline: styling the label directly throws inside the
      * parser and takes the colours with it.
@@ -377,14 +398,15 @@ public final class GuiTheme {
 
     /**
      * @param colFill a background
-     * @return black or white, whichever is readable on it. Rec. 709 luma,
+     * @return the text or the surface token, dark or white, whichever is
+     *         readable on it. Rec. 709 luma,
      *         because a green and a grey of the same RGB sum are not equally
      *         bright and the eye is the thing being served
      */
     public static Color colTextOn(Color colFill) {
         double dLuma = 0.2126 * colFill.getRed() + 0.7152 * colFill.getGreen()
                 + 0.0722 * colFill.getBlue();
-        return dLuma > 150.0 ? Tokens.COL_FG : Color.WHITE;
+        return dLuma > 150.0 ? Tokens.COL_FG : Tokens.COL_SURFACE;
     }
 
 }

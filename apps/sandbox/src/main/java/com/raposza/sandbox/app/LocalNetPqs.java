@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.app;
 
-import com.raposza.canton.install.VersionId;
-import com.raposza.canton.pqs.PqsOAuth;
-import com.raposza.canton.pqs.PqsSpec;
-import com.raposza.canton.pqs.ScribeProcess;
+import com.raposza.runtime.install.VersionId;
+import com.raposza.canton.install.PqsLookup;
+import com.raposza.labnet.pqs.PqsOAuth;
+import com.raposza.labnet.pqs.PqsSpec;
+import com.raposza.labnet.pqs.ScribeProcess;
 import com.raposza.runtime.db.PostgresCoordinates;
 import com.raposza.labnet.LocalNetPorts;
 import com.raposza.labnet.LocalNetSpec;
@@ -14,7 +15,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * PQS on the LocalNetND topology: what it connects to, where it writes, and
+ * PQS on the LabNet topology: what it connects to, where it writes, and
  * which binary runs.
  *
  * <h2>IT CONNECTS TO app-provider - his instruction, 2026-09-22</h2>
@@ -108,7 +109,7 @@ public final class LocalNetPqs {
      *         mock where none is
      */
     public static PqsSpec specFor(VersionId version, String strToken, PqsOAuth oauth) {
-        PqsSpec spec = PqsSpec.resolveForLine(strCantonLineOf(version))
+        PqsSpec spec = PqsLookup.specFor(strCantonLineOf(version))
                 .withPrefix(LocalNetSpec.STR_DB_PQS);
         if (strToken != null)
             spec = spec.withToken(strToken);

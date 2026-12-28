@@ -27,7 +27,7 @@ import java.util.function.LongSupplier;
  * with the same outcome - is hidden too. The box on the Log tab turns the
  * filter off.
  *
- * Safe from any thread: LocalNetND's log and the RAWAR server both feed it.
+ * Safe from any thread: LabNet's log and the web fronts' log both feed it.
  *
  * Author Claude/bentzn
  */

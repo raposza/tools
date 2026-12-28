@@ -208,7 +208,7 @@ class StartPhasesTest {
     @Test
     void thePqsStartReadsItsWayThroughToo() {
         assertEquals("resolving scribe", StartPhases.strOf(PQS,
-                "[sandbox-gui-start] INFO com.raposza.canton.pqs.ScribeProcess"
+                "[sandbox-gui-start] INFO com.raposza.labnet.pqs.ScribeProcess"
                         + " - PQS: real scribe from /home/x/.pqs/line/3.5/scribe.jar"));
         assertEquals("the diagnostics server", StartPhases.strOf(PQS,
                 "[diagnostics] Initialising diagnostics server with configuration:"));

@@ -51,8 +51,8 @@ refuses to start against, so every database this module creates is given
 
 ## PQS
 
-`PqsSpec`, `ScribeProcess` and `ScribeTables` are `raposza-canton`'s, as
-`com.raposza.canton.pqs`: scribe attaches to a PARTICIPANT rather
+`PqsSpec`, `ScribeProcess` and `ScribeTables` are raposza-labnet's, as
+`com.raposza.labnet.pqs`: scribe attaches to a PARTICIPANT rather
 than to a sandbox topology, and a second stack family would want it unchanged.
 
 What stays here is the ORDERING, which is a property of the stack rather than
@@ -83,10 +83,5 @@ the two installation models and the three rules the code enforces.
 
 ## Tests
 
-The unit tests run everywhere. One is opt-in, because it starts real
-software:
-
-```
-RAPOSZA_IT_PG=1 ./test.sh   the embedded PostgreSQL server
-```
-
+The unit tests run everywhere and start no real software. The test of the
+embedded PostgreSQL server went with it to `com.raposza:raposza-runtime`.

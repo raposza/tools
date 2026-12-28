@@ -3,7 +3,8 @@
 # raposza-canton
 
 Everything that knows what Canton is: installations, versions, editions,
-configuration and overlays, node launching, PQS/scribe.
+configuration and overlays, node launching. PQS/scribe is raposza-labnet's,
+`com.raposza.labnet.pqs`.
 
 Depends on `raposza-runtime`. Knows nothing about sandboxes: a class that
 mentions a sandbox topology, a persistence MODE or a CaQL fixture belongs in
@@ -11,16 +12,13 @@ mentions a sandbox topology, a persistence MODE or a CaQL fixture belongs in
 
 ## Status
 
-**Holds `canton.install`, `canton.pqs`, `canton.dar`, `canton.topology` and
-`canton.process`.** 64 source files and 367 tests, counted 2026-10-05.
-
-| package | classes |
+| package | main classes |
 | --- | --- |
-| `canton/install/` | `CantonInstallation`, `CantonInstallations`, `CantonBuiltinConf`, `Edition`, `InstallException`, `InstallSource`, `PqsInstallation`, `PqsInstallations`, `PqsSource`, `ScribeBanner`, `VersionId` |
-| `canton/pqs/` | `PqsSpec`, `ScribeProcess`, `ScribeTables` |
-| `canton/dar/` | `CantonBuiltinDars`, `DarCatalog`, `DarException`, `DarInfo` |
-| `canton/topology/` | `CantonLine`, `Canton2xConfig`, `Canton3xBootstrap`, `Canton3xDaemonBootstrap`, `AuthOverlay`, `AdminTokenOverlay`, `DaemonPortsOverlay`, `RemoteConsoleOverlay`, `StorageOverlay`, `SandboxPorts`, `Sandbox2xPorts` |
-| `canton/process/` | `CantonProcess`, `Canton2xProcess`, `Canton3xDaemonProcess`, `CantonConsoleProcess` |
+| `canton/install/` | `CantonInstallation`, `CantonInstallations`, `CantonBuiltinConf`, `InstallSource`, `PqsLookup`, and the installers: `DpmBootstrap`, `ToolchainInstall`, `SpliceAcquire`; `VersionId`, `Edition` and `InstallException` are raposza-runtime's, `com.raposza.runtime.install` |
+| `canton/dar/` | `CantonBuiltinDars`, `DarCatalog`, `DarDescriber`, `DarException`, `DarInfo` |
+| `canton/topology/` | `CantonLine`, `Canton2xConfig`, `Canton3xBootstrap`, `Canton3xDaemonBootstrap`, `AuthOverlay`, `AdminTokenOverlay`, `DaemonPortsOverlay`, `RemoteConsoleOverlay`, `StorageOverlay`, `MemoryOverlay`, `ClientCheckOverlay`, `SandboxPorts`, `Sandbox2xPorts` |
+| `canton/process/` | `CantonProcess`, `Canton2xProcess`, `Canton3xDaemonProcess`, `CantonConsoleProcess`, `JsonApiProcess` |
+| `canton/jdbc/` | `WinPgDataSource`, `PgShim`: the PostgreSQL data source handed to Canton on Windows |
 
 **Nothing here starts a node, and `canton/install/` is why this module
 exists.** Which Canton and which PQS are on this machine is asked by callers
@@ -48,12 +46,12 @@ scripts and port records.
 
 ## Dependencies
 
-`raposza-runtime` since increment 6, `raposza-auth` since increment 8.
-Neither was declared before something imported it.
-
 | module | why |
 | --- | --- |
 | `raposza-runtime` | `ManagedProcess` for scribe, `PostgresCoordinates` for storage overlays, `PortGuard` behind the port records |
+| `raposza-settings` | the installation directories `ToolchainRoots` reads |
+| `raposza-labnet` | where a Splice bundle goes and how it is checked, for `SpliceAcquire`; the PQS types `PqsLookup` returns |
+| `raposza-spi` | `LfDecoder_i`, which `DarDescriber` is handed |
 | `raposza-auth` | `AuthPlan`, which `AuthOverlay` renders into a participant's `auth-services` block |
 
 `raposza-auth` is a CONFIGURATION dependency and not a credential one. This
@@ -103,8 +101,8 @@ Optional, and owned by the stack when it is asked for: `stack.usePqs(spec)`
 before `start()`. It comes up after Canton is serving, because it connects to
 the Ledger API, and goes down before Canton does, because a client left
 streaming from a participant that is being taken away reports the shutdown as a
-fault. The stack that owns that ordering is `raposza-sandbox`'s; what lives here
-is the process, the spec and the schema.
+fault. The stack that owns that ordering is `raposza-sandbox`'s; the process,
+the spec and the schema are raposza-labnet's, `com.raposza.labnet.pqs`.
 
 `ScribeProcess` runs REAL or MOCK, and the mock is a mode rather than a lesser
 version: with a binary it runs scribe, without one it provisions the schema
@@ -116,7 +114,7 @@ nothing about scribe, and `isReal()` is how a caller keeps that distinction.
 `PqsSpec` decides the rest. Its database name is DERIVED from the binary -
 `pqs_3_4_3`, and `pqs_mock` when none resolved - because 3.4.1 writes schema
 revision 034 and 3.4.3 writes 035, so one database for two binaries is a
-migration failure waiting to be misread. `PqsSpec.resolveFor(installation)`
+migration failure waiting to be misread. `PqsLookup.specFor(installation)`
 gives the real one where the line has a staged binary and the mock where it has
 none, which is the normal answer for every 2.x line.
 
@@ -155,6 +153,7 @@ short-lived process because the `sandbox` subcommand refuses `--bootstrap`.
 **Readiness is asked two ways and that is not redundancy.** Canton prints a
 ready line and writes its port file only once the stack is serving. The file
 survives a rewording of the log; the line arrives first.
+
 ## The rule
 
 `pom.xml` refuses a declared dependency on `raposza-sandbox` or

@@ -60,6 +60,11 @@ import javax.swing.event.DocumentListener;
  * exactly what was in force before, written the same way. It is not a general
  * edit history and does not pretend to be one.
  *
+ * <h2>The last card moves the setup to a server</h2>
+ *
+ * LabNet only, and here rather than on the Apps tab because it takes the whole
+ * setup, its DARs too - his word of 2026-12-23.
+ *
  * Author Claude/bentzn
  */
 public final class SettingsPane extends JPanel {
@@ -89,10 +94,10 @@ public final class SettingsPane extends JPanel {
      * The directory holds the keys the mint signs with and the snapshots;
      * the mint port is where the participant fetches its key set, named in
      * its configuration at start; the PostgreSQL, first stack and first web
-     * UI ports are the running stack's own on LocalNetND; and the three
+     * UI ports are the running stack's own on LabNet; and the three
      * installation directories hold the toolchain a fixture runs scripts
-     * with. The discovery and RAWAR ports are NOT here: a save rebinds both
-     * servers on the spot - `SandboxWindow.settingsSaved`.
+     * with. The discovery port is NOT here: a save rebinds the endpoint on
+     * the spot - `SandboxWindow.settingsSaved`.
      */
     static final List<String> LST_KEY_LOCKED = List.of(RaposzaSettings.STR_KEY_DIR_HOME,
             RaposzaSettings.STR_KEY_PORT_MINT, RaposzaSettings.STR_KEY_PORT_POSTGRES,
@@ -118,7 +123,7 @@ public final class SettingsPane extends JPanel {
      */
     private final JCheckBox chkOfferAviation = new JCheckBox("Offer to create it on a start");
 
-    /** The same question for Pharma, which is LocalNetND's fixture. */
+    /** The same question for Pharma, which is LabNet's fixture. */
     private final JCheckBox chkOfferPharma = new JCheckBox("Offer to create it on a start");
 
     /**
@@ -138,7 +143,7 @@ public final class SettingsPane extends JPanel {
      */
     private final JButton btnAviationDoc = new JButton("Aviation documentation");
 
-    /** Pharma's two, which do for LocalNetND what Aviation's do for the Sandbox. */
+    /** Pharma's two, which do for LabNet what Aviation's do for the Sandbox. */
     private final JButton btnPharmaNow = new JButton("Create Pharma test data");
 
     private final JButton btnPharmaDoc = new JButton("Pharma documentation");
@@ -159,6 +164,22 @@ public final class SettingsPane extends JPanel {
      * the user snapshots are not touched by it.
      */
     private final JButton btnFoundingReset = new JButton("Reset founding");
+
+    private final JButton btnExport = new JButton("Export description...");
+
+    private final JButton btnPack = new JButton("Pack for a server...");
+
+    /** What the pack is doing, or what it is for. */
+    private final JLabel lblServer = new JLabel(STR_SERVER);
+
+    private final JPanel cardServer;
+
+    private static final String STR_SERVER =
+            "One file, about 1.6 GB, with everything a server needs to run this setup";
+
+    private transient Runnable runExport;
+
+    private transient Runnable runPack;
 
     /** The first-start check, again - R1, his "resettable from Settings". */
     private final JButton btnMachineCheck = new JButton("Check this machine");
@@ -216,9 +237,12 @@ public final class SettingsPane extends JPanel {
         addCard(pnlStack, 3, GuiTheme.card("Founding snapshot", pnlFounding()));
         // AT THE BOTTOM - operator instruction, 2026-09-26, todo.md A-45.
         addCard(pnlStack, 4, GuiTheme.card("Installations", pnlInstallations()));
+        // BELOW IT, what is done with a setup that works - his word, 2026-12-23.
+        cardServer = GuiTheme.card("Move to a server", pnlServer());
+        addCard(pnlStack, 5, cardServer);
         GridBagConstraints gbcFill = new GridBagConstraints();
         gbcFill.gridx = 0;
-        gbcFill.gridy = 5;
+        gbcFill.gridy = 6;
         gbcFill.weightx = 1.0;
         gbcFill.weighty = 1.0;
         gbcFill.fill = GridBagConstraints.BOTH;
@@ -276,6 +300,17 @@ public final class SettingsPane extends JPanel {
         btnFoundingReset.addActionListener(evt -> {
             if (runFounding != null)
                 runFounding.run();
+        });
+        btnExport.setToolTipText("Write a copy of the description file somewhere else");
+        btnExport.setEnabled(false);
+        btnExport.addActionListener(evt -> {
+            if (runExport != null)
+                runExport.run();
+        });
+        btnPack.setEnabled(false);
+        btnPack.addActionListener(evt -> {
+            if (runPack != null)
+                runPack.run();
         });
         btnMachineCheck.setEnabled(false);
         btnMachineCheck.addActionListener(evt -> {
@@ -387,11 +422,12 @@ public final class SettingsPane extends JPanel {
     /**
      * WHICH FIXTURE THIS WINDOW CAN BUILD, and the other's rows go away.
      *
-     * @param flagLocalNet whether this window drives LocalNetND
+     * @param flagLocalNet whether this window drives LabNet
      */
     public void setTopologyLocalNet(boolean flagLocalNet) {
         pnlAviation.setVisible(!flagLocalNet);
         pnlPharma.setVisible(flagLocalNet);
+        cardServer.setVisible(flagLocalNet);
     }
 
 
@@ -437,6 +473,32 @@ public final class SettingsPane extends JPanel {
 
 
     /**
+     * @param runExportNew what `Export description...` does
+     * @param runPackNew what `Pack for a server...` does, or null where this
+     *        machine cannot pack one
+     */
+    public void useServerActions(Runnable runExportNew, Runnable runPackNew) {
+        this.runExport = runExportNew;
+        this.runPack = runPackNew;
+        btnExport.setEnabled(runExportNew != null);
+        packStep(null);
+        if (runPackNew == null)
+            lblServer.setText("Pack on Linux: the server runs the Java and the PostgreSQL of"
+                    + " the machine that packs");
+    }
+
+
+    /**
+     * @param strStep what the pack under way is doing, or null when there is
+     *        none; while there is one, another cannot be started
+     */
+    public void packStep(String strStep) {
+        lblServer.setText(strStep == null ? STR_SERVER : strStep);
+        btnPack.setEnabled(strStep == null && runPack != null);
+    }
+
+
+    /**
      * WHAT THE LABEL IS FOR. The founding snapshot is displayed nowhere else
      * - operator instruction, 2026-09-22 - so without this line there is no
      * way to tell a stack that restores from one apart from a stack that
@@ -473,8 +535,6 @@ public final class SettingsPane extends JPanel {
                     .setText(Integer.toString(settings.nPortMint()));
             mapField.get(RaposzaSettings.STR_KEY_PORT_DISCOVERY)
                     .setText(Integer.toString(settings.nPortDiscovery()));
-            mapField.get(RaposzaSettings.STR_KEY_PORT_RAWAR)
-                    .setText(Integer.toString(settings.nPortRawar()));
             strLine = settings.strLine();
             strLauncher = settings.strLauncher();
             mapField.get(RaposzaSettings.STR_KEY_PORT_FIRST)
@@ -576,7 +636,6 @@ public final class SettingsPane extends JPanel {
                 dirOptionalOf(RaposzaSettings.STR_KEY_DIR_DAML, "DAML Assistant directory"),
                 dirOptionalOf(RaposzaSettings.STR_KEY_DIR_DPM, "DPM directory"),
                 dirOptionalOf(RaposzaSettings.STR_KEY_DIR_SPLICE, "Splice directory"),
-                nOf(RaposzaSettings.STR_KEY_PORT_RAWAR, "RAWAR port"),
                 fileFullOf(RaposzaSettings.STR_KEY_FILE_PQS, STR_LABEL_PQS));
     }
 
@@ -645,10 +704,6 @@ public final class SettingsPane extends JPanel {
         int nRow = 0;
         nRow = addTextRow(pnl, nRow, RaposzaSettings.STR_KEY_PORT_DISCOVERY,
                 "Discovery port");
-        // BESIDE DISCOVERY - his instruction, 2026-10-02. Both are the
-        // window's own servers rather than a stack's, and both stay up while
-        // stacks come and go.
-        nRow = addTextRow(pnl, nRow, RaposzaSettings.STR_KEY_PORT_RAWAR, "RAWAR port");
         nRow = addTextRow(pnl, nRow, RaposzaSettings.STR_KEY_PORT_MINT, "JWT mint port");
         nRow = addTextRow(pnl, nRow, RaposzaSettings.STR_KEY_PORT_POSTGRES,
                 "PostgreSQL port");
@@ -761,6 +816,21 @@ public final class SettingsPane extends JPanel {
         GridBagConstraints gbcHold = gbc(0, 1, 1.0, GridBagConstraints.HORIZONTAL);
         gbcHold.gridwidth = 2;
         pnl.add(pnlHold, gbcHold);
+        return pnl;
+    }
+
+
+    private JPanel pnlServer() {
+        JPanel pnl = new JPanel(new GridBagLayout());
+        pnl.setOpaque(false);
+        lblServer.setForeground(GuiTheme.colMuted());
+        pnl.add(lblServer, gbc(0, 0, 1.0, GridBagConstraints.HORIZONTAL));
+        JPanel pnlHold = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        pnlHold.setOpaque(false);
+        pnlHold.add(btnPack);
+        pnlHold.add(Box.createHorizontalStrut(GuiTheme.scale(8)));
+        pnlHold.add(btnExport);
+        pnl.add(pnlHold, gbc(0, 1, 1.0, GridBagConstraints.HORIZONTAL));
         return pnl;
     }
 

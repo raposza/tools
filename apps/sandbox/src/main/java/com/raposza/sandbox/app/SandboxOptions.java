@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.app;
 
-import com.raposza.canton.install.Edition;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.Edition;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.SandboxStack;
 import com.raposza.sandbox.process.SandboxLauncher;
@@ -84,7 +84,7 @@ public record SandboxOptions(boolean flagHelp, boolean flagList, VersionId versi
         OFF,
 
         /**
-         * PQS, resolved for the Canton line by `PqsSpec.resolveFor`.
+         * PQS, resolved for the Canton line by `PqsLookup.specFor`.
          *
          * ONE MODE, not a choice between binaries. Which binary serves a line
          * is a property of the machine rather than a question for the caller,

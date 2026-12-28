@@ -3,7 +3,7 @@
 package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.CantonInstallation;
-import com.raposza.canton.install.Edition;
+import com.raposza.runtime.install.Edition;
 import com.raposza.labnet.SpliceInstallations;
 
 import java.util.ArrayList;
@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
  *
  * Older releases are refused before anything else is asked of them. 0.5.10 on
  * its own line, Canton 3.4.11, was measured that day: Canton refuses
- * LocalNetND's configuration - `canton.mediators.app-mediator.storage` and
+ * LabNet's configuration - `canton.mediators.app-mediator.storage` and
  * `canton.sequencers.app-sequencer.storage`, "Key not found: 'type'".
  *
  * <h2>Never a 2.x Canton</h2>
@@ -53,7 +53,7 @@ public final class SpliceCanton {
     /** The lowest major a Splice release runs on. */
     private static final int N_MAJOR_MIN = 3;
 
-    /** The lowest Splice LocalNetND runs - his decision, 2026-10-30. */
+    /** The lowest Splice LabNet runs - his decision, 2026-10-30. */
     public static final String STR_SPLICE_MIN = "0.8";
 
     private static final int N_SPLICE_MAJOR_MIN = 0;
@@ -163,7 +163,7 @@ public final class SpliceCanton {
 
     /**
      * @param lstVersion Splice versions, in any order
-     * @return those LocalNetND runs, in the same order - what Install Splice
+     * @return those LabNet runs, in the same order - what Install Splice
      *         offers, since an older row would install and then be refused
      */
     public static List<String> lstFromFloor(List<String> lstVersion) {

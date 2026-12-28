@@ -107,6 +107,25 @@ class DiscoveryDocTest {
     }
 
 
+    /** RUNNING comes before the test data, and `ready` after it. */
+    @Test
+    void ready_is_said_only_when_the_start_has_put_its_data_on_the_ledger() {
+        DiscoveryDoc doc = docRunning(authJwks(), STR_URL_TOKEN);
+        assertEquals(Boolean.TRUE, doc.map().get(DiscoveryDoc.STR_KEY_READY));
+
+        DiscoveryDoc docPreparing = new DiscoveryDoc("RUNNING", 31011,
+                DiscoveryDoc.STR_TOPOLOGY_SANDBOX, "3.5.12", "OPEN_SOURCE", null, null, true,
+                DiscoveryDoc.STR_MODE_EMBEDDED, mapProvider(), doc.lstNode(), List.of(), null,
+                true);
+        assertEquals(Boolean.FALSE, docPreparing.map().get(DiscoveryDoc.STR_KEY_READY));
+        assertEquals("RUNNING", docPreparing.map().get(DiscoveryDoc.STR_KEY_STATE));
+
+        DiscoveryDoc docStopped = new DiscoveryDoc("STOPPED", 31011, null, null, null, null,
+                null, false, null, null, null);
+        assertEquals(Boolean.FALSE, docStopped.map().get(DiscoveryDoc.STR_KEY_READY));
+    }
+
+
     /** With no check configured there is no shape and no key set to publish. */
     @Test
     void a_wildcard_node_publishes_no_target() {

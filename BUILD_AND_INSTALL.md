@@ -19,10 +19,10 @@ leaves open. Read it before you run the Sandbox on a machine other people use.
 | Git | `git --version` |
 
 The build resolves its dependencies from Maven Central, so it needs a route
-there. Raposza's own libraries from other repositories - Raposza OIDC,
-raposza-runtime and LabNet - come from there too. The Sandbox runs Canton, which you obtain from Digital Asset, and none of
-it is included in this repository. Section 4 covers how the window installs it
-for you.
+there. Raposza OIDC, raposza-runtime, LabNet and the Raposza design package
+come from there too. The Sandbox runs Canton, which you obtain from Digital
+Asset, and none of it is included in this repository. Section 4 covers how the
+window installs it for you.
 
 A commercial Oracle JDK builds Raposza but cannot run Canton 3.x: every
 transaction fails with `JCE cannot authenticate the provider BC`. GraalVM
@@ -90,6 +90,10 @@ The window first asks what to start:
 
 * **Single participant** - one Canton, one embedded PostgreSQL.
 * **LabNet** - a Splice network natively: sv, app-provider and app-user.
+* **Advanced** - LabNet with the participants you choose.
+* **Open description...** - LabNet with the participants, DARs, users,
+  application servers and web fronts of a description file -
+  `apps/sandbox/README.md`.
 
 ### Get Canton
 
@@ -154,7 +158,7 @@ set.
 Linux:
 
 ```
-./run.sh
+./run-workbench.sh
 ```
 
 `--build` works as it does for the Sandbox.
@@ -177,7 +181,7 @@ The connection dialog offers two things:
 
 | | Linux | Windows |
 | --- | --- | --- |
-| settings, profiles, run directories, snapshots, fixtures | `~/.raposza` | `%APPDATA%\raposza` |
+| settings, UI settings, profiles, setups, run directories, snapshots, fixtures | `~/.raposza` | `%APPDATA%\raposza` |
 | Workbench profiles, the CaQL audit log | `~/.raposza` | `%USERPROFILE%\.raposza` |
 | Splice bundles | `~/.splice` | `%USERPROFILE%\.splice` |
 | LabNet's run directory | `~/.splice/native-localnet` | `%USERPROFILE%\.splice\native-localnet` |
@@ -185,8 +189,9 @@ The connection dialog offers two things:
 
 Every Sandbox window writes one debug log there, with every log line, the
 settings file and the proxy and Java environment variables; the console prints
-its path. Attach it to a bug report, after reading it: it holds the test
-credentials `SECURITY.md` lists.
+its path. Passwords are replaced in it, `SECURITY.md` says how. Attach it to a
+bug report, after reading it. Do not send one written by 0.8.0 or earlier: it
+holds a proxy password in clear.
 
 The Sandbox's Settings tab has three more directories at the bottom, for
 installations that already exist somewhere else - your own, or a corporate

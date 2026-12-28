@@ -3,6 +3,7 @@
 package com.raposza.gui;
 
 import com.raposza.caql.CaqlParser;
+import com.raposza.design.Tokens;
 
 import java.awt.Color;
 
@@ -57,16 +58,16 @@ public final class CaqlSyntax implements DocumentListener {
     /**
      * BLUE, SO A READER SEES IT - his instruction, 2026-10-13: "Make the
      * comments color blue so that users can actually see it." The starters'
-     * comments say who runs each statement. A brighter blue than
-     * {@link #COLOR_ID}'s, so a comment and an id are told apart.
+     * comments say who runs each statement. ITALIC, so a comment and an id are
+     * told apart: the design package has the one blue.
      */
-    private static final Color COLOR_COMMENT = new Color(0x1e, 0x6f, 0xd9);
+    private static final Color COLOR_COMMENT = Tokens.COL_ACCENT;
 
-    /** Dark green, and bold, which is what the keywords are asked to be. */
-    private static final Color COLOR_KEYWORD = new Color(0x00, 0x64, 0x00);
+    /** Green, and bold, which is what the keywords are asked to be. */
+    private static final Color COLOR_KEYWORD = Tokens.COL_OK;
 
-    /** The blue a detail pane draws a link in. */
-    private static final Color COLOR_ID = Color.decode(LinkText.STR_COLOUR_ID);
+    /** The blue a detail pane draws a link in, {@link LinkText#STR_COLOUR_ID}. */
+    private static final Color COLOR_ID = Tokens.COL_ACCENT;
 
     private static final String STR_COMMENT = "--";
 
@@ -90,6 +91,9 @@ public final class CaqlSyntax implements DocumentListener {
     public static void install(JTextPane pane) {
         CaqlSyntax syntax = new CaqlSyntax(pane);
         pane.getStyledDocument().addDocumentListener(syntax);
+        // EVERY RUN CARRIES ITS OWN SIZE, so another UI scale has to be
+        // written into the text again.
+        pane.addPropertyChangeListener("font", evt -> syntax.queue());
         syntax.style();
     }
 
@@ -135,7 +139,8 @@ public final class CaqlSyntax implements DocumentListener {
             return;
         }
 
-        doc.setCharacterAttributes(0, doc.getLength(), attr(colorPlain, false), true);
+        doc.setCharacterAttributes(0, doc.getLength(), attr(colorPlain, false, false),
+                true);
 
         int idxLine = 0;
         while (idxLine < strText.length()) {
@@ -164,14 +169,15 @@ public final class CaqlSyntax implements DocumentListener {
     private void line(StyledDocument doc, String strText, int idxFrom, int idxTo) {
         int idxCode = idxComment(strText, idxFrom, idxTo);
         if (idxCode < idxTo)
-            doc.setCharacterAttributes(idxCode, idxTo - idxCode, attr(COLOR_COMMENT, false), true);
+            doc.setCharacterAttributes(idxCode, idxTo - idxCode,
+                    attr(COLOR_COMMENT, false, true), true);
 
         keywords(doc, strText, idxFrom, idxCode);
 
         String strCode = strText.substring(idxFrom, idxCode);
         for (LinkText.Span span : LinkText.lstSpan(strCode, true)) {
             doc.setCharacterAttributes(idxFrom + span.idxFrom(),
-                    span.idxTo() - span.idxFrom(), attr(COLOR_ID, false), true);
+                    span.idxTo() - span.idxFrom(), attr(COLOR_ID, false, false), true);
         }
     }
 
@@ -252,7 +258,7 @@ public final class CaqlSyntax implements DocumentListener {
             if (idxWord >= 0) {
                 if (CaqlParser.setKeyword().contains(strText.substring(idxWord, idxAt))) {
                     doc.setCharacterAttributes(idxWord, idxAt - idxWord,
-                            attr(COLOR_KEYWORD, true), true);
+                            attr(COLOR_KEYWORD, true, false), true);
                 }
                 idxWord = -1;
             }
@@ -270,14 +276,16 @@ public final class CaqlSyntax implements DocumentListener {
      *
      * @param color the foreground
      * @param flagBold whether it is bold
+     * @param flagItalic whether it is italic
      * @return the attributes
      */
-    private static AttributeSet attr(Color color, boolean flagBold) {
+    private static AttributeSet attr(Color color, boolean flagBold, boolean flagItalic) {
         SimpleAttributeSet attr = new SimpleAttributeSet();
         StyleConstants.setFontFamily(attr, GuiDesign.strFamilyMono());
         StyleConstants.setFontSize(attr, GuiScale.scale(CNT_FONT));
         StyleConstants.setForeground(attr, color);
         StyleConstants.setBold(attr, flagBold);
+        StyleConstants.setItalic(attr, flagItalic);
         return attr;
     }
 

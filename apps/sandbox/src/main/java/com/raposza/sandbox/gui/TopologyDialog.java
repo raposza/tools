@@ -3,6 +3,7 @@
 package com.raposza.sandbox.gui;
 
 import com.raposza.labnet.LocalNetPorts;
+import com.raposza.labnet.SetupDescription;
 import com.raposza.sandbox.app.DiscoveryDoc;
 
 import java.awt.Component;
@@ -10,6 +11,8 @@ import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +22,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -54,16 +58,25 @@ import javax.swing.WindowConstants;
  * <h2>ADVANCED - his instruction of 2026-11-17</h2>
  *
  * A third button that answers nothing. It expands the window to show the
- * LocalNetND participants as a list, with `+` to name another and `-` to drop
+ * LabNet participants as a list, with `+` to name another and `-` to drop
  * the selected one, and it REPLACES THE BUTTON ROW WITH OK AND CANCEL - his
  * instruction of 2026-11-17, "the buttons are not logical. Here it should be
  * Ok and Cancel." OK starts the topology the panel is about, which is
- * LocalNetND; Cancel folds the panel away, restores the list as it stood when
+ * LabNet; Cancel folds the panel away, restores the list as it stood when
  * the panel opened, and puts the first question back. The SV cannot be dropped: his answer 3 of that day, "the
  * SV will have to be there for coins and such". The list this returns is the
  * topology's participant set in list order, which is what
  * {@link LocalNetPorts#ofRoles} numbers the ports from - a dropped
  * participant keeps its index so the ones above it do not move.
+ *
+ * <h2>OPEN DESCRIPTION - a setup's file instead of a list typed here</h2>
+ *
+ * A description file names its participants, their positions and the Splice
+ * version, so it answers the whole question: LabNet, on the file's
+ * participants, with the Apps tab on that file. It is an answer once the file
+ * is read and its participants can run; a file that cannot is refused here,
+ * with the question still open. The chooser opens on the file that was
+ * opened last.
  *
  * <h2>The values are the discovery document's, not new ones</h2>
  *
@@ -80,7 +93,7 @@ import javax.swing.WindowConstants;
  */
 final class TopologyDialog {
 
-    /** The participant that is in every LocalNetND - his answer 3, 2026-11-17. */
+    /** The participant that is in every LabNet - his answer 3, 2026-11-17. */
     static final String STR_ROLE_SV = "sv";
 
     /** The stock three, in the order their ports are numbered. */
@@ -95,6 +108,9 @@ final class TopologyDialog {
 
     private static final String STR_ADVANCED = "Advanced";
 
+    /** LabNet from a setup's description file. */
+    static final String STR_OPEN = "Open description...";
+
     /** What the expanded window asks instead - his instruction of 2026-11-17. */
     private static final String STR_OK = "OK";
 
@@ -104,7 +120,8 @@ final class TopologyDialog {
 
     private static final String STR_DETAIL =
             "Single participant - one Canton, one database, the released Sandbox.<br>"
-            + "LabNet - the Splice network natively: sv, app-provider and app-user.";
+            + "LabNet - the Splice network natively: sv, app-provider and app-user.<br>"
+            + "Open description - LabNet with the participants and apps of a setup's file.";
 
     private static final String STR_ROLES = "LabNet participants";
 
@@ -155,6 +172,7 @@ final class TopologyDialog {
         });
         frm.setVisible(true);
         loop.enter();
+        Path fileSetup = pane.fileSetup();
         List<String> lstRole = pane.lstRole();
         frm.dispose();
         String strTopology = strTopologyOf(pane.getValue());
@@ -163,8 +181,8 @@ final class TopologyDialog {
         // THE ROLES MEAN NOTHING IN THE SINGLE TOPOLOGY - one participant has
         // no list to carry.
         return DiscoveryDoc.STR_TOPOLOGY_LOCALNET.equals(strTopology)
-                ? new Choice(strTopology, lstRole)
-                : new Choice(strTopology, List.of());
+                ? new Choice(strTopology, lstRole, fileSetup)
+                : new Choice(strTopology, List.of(), null);
     }
 
 
@@ -187,7 +205,10 @@ final class TopologyDialog {
         // never sets the pane's value. It only expands the window.
         JButton btnAdvanced = new JButton(STR_ADVANCED);
         btnAdvanced.setFocusPainted(false);
-        Object[] arrOption = { btnSingle, btnLocalNet, btnAdvanced };
+        // AN ANSWER ONLY ONCE A FILE IS TAKEN, so no accent either.
+        JButton btnOpen = new JButton(STR_OPEN);
+        btnOpen.setFocusPainted(false);
+        Object[] arrOption = { btnSingle, btnLocalNet, btnAdvanced, btnOpen };
         // THE EXPANDED WINDOW ASKS SOMETHING ELSE. OK is an answer and
         // carries the accent; Cancel is not and does not.
         JButton btnOk = btnOption(STR_OK);
@@ -226,6 +247,7 @@ final class TopologyDialog {
         btnOk.addActionListener(evt -> pane.setValue(STR_OK));
 
         JFrame frm = new JFrame(STR_TITLE);
+        btnOpen.addActionListener(evt -> openRequested(frm, pane));
         AppIcon.apply(frm);
         // THE CLOSE IS A REFUSAL, reported by choose, never an exit from here.
         frm.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
@@ -310,7 +332,8 @@ final class TopologyDialog {
     static String strTopologyOf(Object objChosen) {
         if (STR_SINGLE.equals(objChosen))
             return DiscoveryDoc.STR_TOPOLOGY_SANDBOX;
-        if (STR_LOCALNET.equals(objChosen) || STR_OK.equals(objChosen))
+        if (STR_LOCALNET.equals(objChosen) || STR_OK.equals(objChosen)
+                || STR_OPEN.equals(objChosen))
             return DiscoveryDoc.STR_TOPOLOGY_LOCALNET;
         return null;
     }
@@ -343,6 +366,24 @@ final class TopologyDialog {
 
 
     /**
+     * WHY A DESCRIPTION CANNOT BE STARTED HERE, or null when it can. LabNet's
+     * reader has judged the file already; what is left is this window's rule
+     * for a participant's name, which also holds its length.
+     *
+     * @param setup what the file states
+     * @return the refusal to show, or null when its participants can run
+     */
+    static String strSetupRefusalOf(SetupDescription setup) {
+        for (SetupDescription.Unit unit : setup.lstUnit()) {
+            String strRefusal = strRefusalOf(unit.strName(), List.of(STR_ROLE_SV));
+            if (strRefusal != null)
+                return strRefusal;
+        }
+        return null;
+    }
+
+
+    /**
      * WHY A PARTICIPANT CANNOT GO, or null when it can. The SV stays: his
      * answer 3 of 2026-11-17.
      *
@@ -355,6 +396,37 @@ final class TopologyDialog {
         if (STR_ROLE_SV.equals(strRole))
             return "The SV stays - the network has no coins without it.";
         return null;
+    }
+
+
+    /**
+     * Asks for a description file, and answers the question with it when it
+     * can be started.
+     *
+     * @param frm what the chooser is centred on
+     * @param pane the pane that is answered
+     */
+    private static void openRequested(JFrame frm, PaneTopology pane) {
+        Path fileLast = AppsControl.filePointed(AppsControl.STR_SETUP_LABNET);
+        JFileChooser chooser = AppsPane.chooserOfDescription(fileLast);
+        if (fileLast != null)
+            chooser.setSelectedFile(fileLast.toFile());
+        if (chooser.showOpenDialog(frm) != JFileChooser.APPROVE_OPTION)
+            return;
+        Path file = chooser.getSelectedFile().toPath().toAbsolutePath().normalize();
+        try {
+            SetupDescription setup = SetupDescription.read(file);
+            String strRefusal = strSetupRefusalOf(setup);
+            if (strRefusal != null) {
+                Modals.warn(frm, file.getFileName() + ": " + strRefusal);
+                return;
+            }
+            pane.useSetup(file, setup.lstRole());
+            pane.setValue(STR_OPEN);
+        }
+        catch (IOException | RuntimeException ex) {
+            Modals.warn(frm, String.valueOf(ex.getMessage()));
+        }
     }
 
 
@@ -478,10 +550,11 @@ final class TopologyDialog {
      * What the operator chose.
      *
      * @param strTopology one of the `DiscoveryDoc.STR_TOPOLOGY_*` words
-     * @param lstRole the LocalNetND participants in port order, empty for the
-     *        single topology
+     * @param lstRole the LabNet participants in port order, empty for the
+     *        single topology; a blank reserves an index no participant has
+     * @param fileSetup the description file that named them, or null
      */
-    record Choice(String strTopology, List<String> lstRole) {
+    record Choice(String strTopology, List<String> lstRole, Path fileSetup) {
     }
 
 
@@ -491,6 +564,10 @@ final class TopologyDialog {
         private static final long serialVersionUID = 1L;
 
         private final transient DefaultListModel<String> model;
+
+        private transient Path fileSetup;
+
+        private transient List<String> lstRoleSetup;
 
 
         PaneTopology(Component cmpMessage, Object[] arrOption, DefaultListModel<String> modelNew) {
@@ -503,10 +580,29 @@ final class TopologyDialog {
 
 
         /**
-         * @return the participants as the list holds them, in order
+         * @param fileNew a description file that can be started
+         * @param lstRoleNew its participants in port order
+         */
+        void useSetup(Path fileNew, List<String> lstRoleNew) {
+            this.fileSetup = fileNew;
+            this.lstRoleSetup = List.copyOf(lstRoleNew);
+        }
+
+
+        /**
+         * @return the description file that was taken, or null
+         */
+        Path fileSetup() {
+            return fileSetup;
+        }
+
+
+        /**
+         * @return the participants in port order: the description file's when
+         *         one was taken, else as the list holds them
          */
         List<String> lstRole() {
-            return lstRoleOf(model);
+            return lstRoleSetup != null ? lstRoleSetup : lstRoleOf(model);
         }
 
 

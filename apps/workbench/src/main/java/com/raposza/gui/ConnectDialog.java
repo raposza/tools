@@ -5,6 +5,7 @@ package com.raposza.gui;
 import com.raposza.api.model.ApiGeneration;
 import com.raposza.api.profile.AccessMode;
 import com.raposza.api.profile.HostProfile;
+import com.raposza.design.Tokens;
 import com.raposza.jwt.ProfileAuth;
 
 import java.awt.BorderLayout;
@@ -254,7 +255,7 @@ public final class ConnectDialog extends JDialog {
         pnl.add(pnlStandalone, con);
 
         con.gridy = 5;
-        lblProblem.setForeground(java.awt.Color.RED);
+        lblProblem.setForeground(Tokens.COL_BAD);
         pnl.add(lblProblem, con);
 
         return pnl;
@@ -363,8 +364,9 @@ public final class ConnectDialog extends JDialog {
         btnOk.addActionListener(ev -> accept());
         getRootPane().setDefaultButton(btnOk);
 
-        pnl.add(btnCancel);
+        // OK IS ALWAYS LEFT OF CANCEL - the owner's rule, 2026-12-18.
         pnl.add(btnOk);
+        pnl.add(btnCancel);
         return pnl;
     }
 
@@ -478,7 +480,8 @@ public final class ConnectDialog extends JDialog {
                 nPortOf(fldPortLedger.getText(), "Ledger API port"),
                 nPortOf(fldPortJson.getText(), "JSON API port"),
                 strOrNull(fldScope.getText()), strOrNull(fldAudience.getText()),
-                chkWrite.isSelected() ? AccessMode.READ_WRITE : AccessMode.READ_ONLY, "#2e7d32");
+                chkWrite.isSelected() ? AccessMode.READ_WRITE : AccessMode.READ_ONLY,
+                Tokens.str("--rz-ok"));
 
         // THE PANEL IS TOLD THE PROFILE BEFORE IT IS ASKED. It reads the
         // settings file keyed by the display name, and a panel still holding

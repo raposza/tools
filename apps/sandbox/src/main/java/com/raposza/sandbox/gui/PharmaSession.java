@@ -5,7 +5,7 @@ package com.raposza.sandbox.gui;
 import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.DpmBundles;
 import com.raposza.canton.install.ToolchainRoots;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.sandbox.app.AuthSettings;
 import com.raposza.sandbox.app.AviationRun;
 import com.raposza.sandbox.app.JwtMintProcess;
@@ -40,7 +40,7 @@ import javax.swing.SwingUtilities;
  * <h2>THE DAR REACHES THE LEDGER AFTER THE START, NOT DURING IT</h2>
  *
  * On the Sandbox topology Aviation's DAR is ticked in the DARs tab and uploaded
- * when Start is pressed. On LocalNetND there is no such route - the window's
+ * when Start is pressed. On LabNet there is no such route - the window's
  * admin port answers 0 there and the runner uploads nothing - so this fixture
  * waits for the stack to be UP and then uploads over the JSON Ledger API to
  * each organizational participant, which {@link PharmaLedger} says is the
@@ -237,7 +237,7 @@ public final class PharmaSession {
     public void offer(Component owner, CantonInstallation instStock, Runnable runBegun,
             Runnable runReady, Runnable runFailed) {
         // NO SPLICE, NO OFFER - his instruction, `todo.md` A-75. Ahead of the
-        // Canton test, because without Splice there is no LocalNetND for the
+        // Canton test, because without Splice there is no LabNet for the
         // fixture to go onto whatever Canton is installed; the setting is
         // still the first answer, as PharmaOffer orders them.
         boolean flagSetting = RaposzaSettings.current().flagOfferPharma();
@@ -633,7 +633,7 @@ public final class PharmaSession {
                 PharmaStory.strCloseQuarantine(strQuarantine, strDisposition));
 
         // PARTICIPANT_ADMIN IS NOT A SUPERUSER - his instruction, 2026-10-13:
-        // "LocalNetND matches Single. participant_admin is NOT superuser." The
+        // "LabNet matches Single. participant_admin is NOT superuser." The
         // parties were granted to it above to populate the story and nothing
         // else; left in place they made it see every contract of its
         // organization, which on Single it does not. Each organization's
@@ -708,7 +708,7 @@ public final class PharmaSession {
                 settingsNow.flagOfferAviation(), false, settingsNow.strUrlOidc(),
                 settingsNow.nPortUiFirst(),
                 settingsNow.dirDaml(), settingsNow.dirDpm(), settingsNow.dirSplice(),
-                settingsNow.nPortRawar(), settingsNow.filePqs());
+                settingsNow.filePqs());
         try {
             RaposzaSettings.store(settingsNew);
             say.accept("The Pharma offer is off. The Settings tab turns it back on.");

@@ -13,7 +13,7 @@
 #   ./run-sandbox.sh --list           what Canton and scribe this machine has
 #   ./run-sandbox.sh --help           every argument
 #
-# Follows run.sh: the jar is built once and reused, and is NOT rebuilt when
+# As run-workbench.sh: the jar is built once and reused, and is NOT rebuilt when
 # sources change. A launcher that quietly rebuilt would make "I changed one line
 # and it still behaves the old way" indistinguishable from a slow build, and
 # both from a real bug. Only its absence triggers a build by itself.

@@ -3,6 +3,7 @@
 package com.raposza.sandbox.gui;
 
 import com.raposza.runtime.lifecycle.StackService_i;
+import com.raposza.sandbox.StackComponent;
 import com.raposza.sandbox.app.SandboxService;
 
 import java.awt.Color;
@@ -10,6 +11,8 @@ import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +38,9 @@ import javax.swing.JPanel;
  * red    DOWN      it is supposed to be serving and it is not
  * grey   OFF       not part of this stack at all
  * </pre>
+ *
+ * GREEN IS SAID ONLY OF WHAT SERVES - his instruction, 2026-12-20: "The buttons
+ * should not go green until they actually serve".
  *
  * Blue and grey were one colour until now, and they are opposite statements:
  * a JSON API waiting for the participant it fronts looked exactly like a PQS
@@ -66,9 +72,21 @@ public final class LampBar extends JPanel {
     private final Lamp lampOidc = new Lamp("OIDC");
 
     /**
+     * THE DESCRIPTION'S APP SERVERS - his instruction, 2026-12-20. No stack
+     * component: the window starts them once the stack is up, and sets this.
+     */
+    private final Lamp lampApps = new Lamp("AppSrv");
+
+    /**
+     * THE DESCRIPTION'S WEB FRONTS - the same instruction. Splice's own pages
+     * are not here: they count for the light Splice.
+     */
+    private final Lamp lampWeb = new Lamp("Web");
+
+    /**
      * WHAT THE WINDOW SAYS PQS IS DOING, or null to ask the stack.
      *
-     * On the LocalNetND topology the stack does not own scribe and cannot -
+     * On the LabNet topology the stack does not own scribe and cannot -
      * `LocalNetPqs` says why - so `healthOf("pqs")` there answers OFF for a
      * process that may well be up. The window that started it overrides this
      * one lamp, and {@link #setStack} then leaves it alone.
@@ -91,13 +109,14 @@ public final class LampBar extends JPanel {
     private transient Consumer<String> sinkClick;
 
     /**
-     * WHAT THE LAMPS ARE SHOWING, when a caller has said so.
+     * WHAT THE LAMPS ARE SHOWING, when a caller has said so: a label to the
+     * components it stands for.
      *
      * The health lookup goes through THESE names and not through the
      * stack's own list: a bar showing three of a stack's four components
      * would otherwise read the fourth one's health into the third lamp.
      */
-    private transient Map<String, String> mapLamp = new LinkedHashMap<>();
+    private transient Map<String, List<String>> mapLamp = new LinkedHashMap<>();
 
 
     public LampBar() {
@@ -108,7 +127,11 @@ public final class LampBar extends JPanel {
         add(lampJsonApi);
         add(lampPqs);
         add(lampOidc);
+        add(lampApps);
+        add(lampWeb);
         add(lampFixture);
+        lampApps.setHealth(SandboxService.Health.OFF);
+        lampWeb.setHealth(SandboxService.Health.OFF);
         lampFixture.setVisible(false);
         setService(null);
     }
@@ -214,6 +237,102 @@ public final class LampBar extends JPanel {
 
 
     /**
+     * @param flagStarting whether their start is under way
+     * @param cntApp how many the description has
+     * @param cntRunning how many of them run as a process
+     * @param cntUp how many answered on their health path when last asked
+     * @return what the light AppSrv shows: green when every one answers
+     */
+    static SandboxService.Health healthServers(boolean flagStarting, int cntApp, int cntRunning,
+            int cntUp) {
+        if (cntApp == 0)
+            return SandboxService.Health.OFF;
+        if (cntUp >= cntApp)
+            return SandboxService.Health.UP;
+        // ALL OF THEM RUN AND ONE DOES NOT ANSWER: it was started again.
+        if (flagStarting || cntRunning >= cntApp)
+            return SandboxService.Health.STARTING;
+        return SandboxService.Health.DOWN;
+    }
+
+
+    /**
+     * @param flagServing whether every web front of the description serves
+     * @param flagStarting whether they, or an app behind them, are starting
+     * @return what the light Web shows when the description has a front
+     */
+    static SandboxService.Health healthFronts(boolean flagServing, boolean flagStarting) {
+        if (flagServing)
+            return SandboxService.Health.UP;
+        return flagStarting ? SandboxService.Health.STARTING : SandboxService.Health.DOWN;
+    }
+
+
+    /**
+     * ONE LIGHT FOR SEVERAL COMPONENTS: green when every one of them that is
+     * part of the stack is, red when one is down, and amber while some are up
+     * and some are not yet.
+     *
+     * @param lstHealth what each component is doing
+     * @return what the light shows
+     */
+    static SandboxService.Health healthAll(List<SandboxService.Health> lstHealth) {
+        List<SandboxService.Health> lstOn = new ArrayList<>(lstHealth);
+        lstOn.removeIf(health -> health == SandboxService.Health.OFF);
+        if (lstOn.isEmpty())
+            return SandboxService.Health.OFF;
+        if (lstOn.contains(SandboxService.Health.DOWN))
+            return SandboxService.Health.DOWN;
+        return lstOn.stream().distinct().count() == 1 ? lstOn.get(0)
+                : SandboxService.Health.STARTING;
+    }
+
+
+    /**
+     * @param arrHealth what a start was asked for; null is nothing
+     * @return whether all of it serves; what is not part of the start does
+     *         not count against it
+     */
+    static boolean isServing(SandboxService.Health... arrHealth) {
+        for (SandboxService.Health health : arrHealth) {
+            if (health != null && health != SandboxService.Health.OFF
+                    && health != SandboxService.Health.UP)
+                return false;
+        }
+        return true;
+    }
+
+
+    /**
+     * @param health what the description's app servers are doing; never null
+     */
+    public void setAppsHealth(SandboxService.Health health) {
+        if (health == null)
+            throw new IllegalArgumentException("a health is required");
+        lampApps.setHealth(health);
+    }
+
+
+    /**
+     * @param health what the description's web fronts are doing; never null
+     */
+    public void setWebHealth(SandboxService.Health health) {
+        if (health == null)
+            throw new IllegalArgumentException("a health is required");
+        lampWeb.setHealth(health);
+    }
+
+
+    /**
+     * @return what the window said PQS is doing, or null when the stack is
+     *         asked
+     */
+    public SandboxService.Health healthPqs() {
+        return healthPqs;
+    }
+
+
+    /**
      * @param health what PQS is doing when the window owns the process, or
      *        null to go back to reading it off the stack
      */
@@ -235,35 +354,47 @@ public final class LampBar extends JPanel {
     /**
      * THE FOUR ARE WHATEVER THE STACK CALLS THEM - D-790.
      *
-     * A Sandbox names postgres, participant, json-api and pqs; LocalNetND
+     * A Sandbox names postgres, participant, json-api and pqs; LabNet
      * names postgres, splice, web and - listed but never started - pqs. The
-     * bar holds four lamps either way and is told which four it is showing.
+     * bar holds four lamps either way and is told which of them it is showing.
      *
-     * THE KEY IS NOT THE LABEL. The health lookup goes through the component
-     * NAME the stack knows, while the lamp shows a name a person reads, so
-     * `pqs` can appear as `PQS` without the bar asking the stack about a
-     * component called `PQS`.
+     * THE LABEL IS NOT THE COMPONENT. The health lookup goes through the
+     * component NAMES the stack knows, while the lamp shows a name a person
+     * reads, so `pqs` can appear as `PQS` without the bar asking the stack
+     * about a component called `PQS` - and one lamp can stand for several,
+     * {@link #healthAll}.
      *
-     * @param mapLampNew component name to the label shown for it, in lamp
-     *        order; fewer than four hides the lamps it does not reach
+     * @param mapLampNew the label to the components it stands for, in lamp
+     *        order; the lamps it does not reach are hidden
      */
-    public void setLamps(Map<String, String> mapLampNew) {
+    public void setLamps(Map<String, List<String>> mapLampNew) {
         this.mapLamp = new LinkedHashMap<>(mapLampNew);
-        Lamp[] arrLamp = { lampPostgres, lampParticipant, lampJsonApi, lampPqs };
-        int idxLamp = 0;
-        for (Map.Entry<String, String> entry : mapLamp.entrySet()) {
-            if (idxLamp >= arrLamp.length)
-                break;
-            arrLamp[idxLamp].setVisible(true);
-            arrLamp[idxLamp].setLabel(entry.getValue());
-            idxLamp++;
+        for (Lamp lamp : List.of(lampPostgres, lampParticipant, lampJsonApi, lampPqs)) {
+            lamp.setVisible(false);
         }
-        while (idxLamp < arrLamp.length) {
-            arrLamp[idxLamp].setVisible(false);
-            idxLamp++;
+        for (Map.Entry<String, Lamp> entry : mapLampShown().entrySet()) {
+            entry.getValue().setVisible(true);
+            entry.getValue().setLabel(entry.getKey());
         }
         revalidate();
         repaint();
+    }
+
+
+    /**
+     * @return each label of {@link #mapLamp} to its lamp. PQS always has its
+     *         own, since the window may set that one - {@link #setPqsHealth}
+     */
+    private Map<String, Lamp> mapLampShown() {
+        Iterator<Lamp> itLamp = List.of(lampPostgres, lampParticipant, lampJsonApi).iterator();
+        Map<String, Lamp> mapOut = new LinkedHashMap<>();
+        for (Map.Entry<String, List<String>> entry : mapLamp.entrySet()) {
+            if (entry.getValue().contains(StackComponent.STR_PQS))
+                mapOut.put(entry.getKey(), lampPqs);
+            else if (itLamp.hasNext())
+                mapOut.put(entry.getKey(), itLamp.next());
+        }
+        return mapOut;
     }
 
 
@@ -286,15 +417,16 @@ public final class LampBar extends JPanel {
             }
             return;
         }
-        int idxLamp = 0;
-        for (String strKey : mapLamp.keySet()) {
-            if (idxLamp >= arrLamp.length)
-                break;
+        for (Map.Entry<String, Lamp> entry : mapLampShown().entrySet()) {
             // THE OVERRIDE WINS. A lamp the window drives is not re-read off a
             // stack that does not own the process behind it.
-            if (!(arrLamp[idxLamp] == lampPqs && healthPqs != null))
-                arrLamp[idxLamp].setHealth(stack.healthOf(strKey));
-            idxLamp++;
+            if (entry.getValue() == lampPqs && healthPqs != null)
+                continue;
+            List<SandboxService.Health> lstHealth = new ArrayList<>();
+            for (String strComponent : mapLamp.get(entry.getKey())) {
+                lstHealth.add(stack.healthOf(strComponent));
+            }
+            entry.getValue().setHealth(healthAll(lstHealth));
         }
     }
 
@@ -359,7 +491,10 @@ public final class LampBar extends JPanel {
 
                 @Override
                 public void mouseClicked(MouseEvent evt) {
-                    clicked(lblName.getText());
+                    // ONLY WHERE THE CURSOR SAYS SO: the sink answers for
+                    // PQS and takes every other name for the participant.
+                    if (flagClickable)
+                        clicked(lblName.getText());
                 }
             };
             addMouseListener(adapter);

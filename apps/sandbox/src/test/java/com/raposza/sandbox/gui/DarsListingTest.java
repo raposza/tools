@@ -56,7 +56,7 @@ class DarsListingTest {
     }
 
 
-    /** An unticked DAR the participant has is listed - LocalNetND ticks none. */
+    /** An unticked DAR the participant has is listed - LabNet ticks none. */
     @Test
     void anUntickedDarOnTheParticipantIsListed(@TempDir Path dir) throws IOException {
         Path fileC = writeDar(dir.resolve("c.dar"), "gamma", "3.0.0", STR_ID_C);

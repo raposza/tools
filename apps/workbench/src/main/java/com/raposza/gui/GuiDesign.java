@@ -75,6 +75,16 @@ public final class GuiDesign {
         UIManager.put("TextComponent.arc", Tokens.N_ARC_TEXT);
         UIManager.put("CheckBox.arc", Tokens.N_ARC_CHECK);
         UIManager.put("ProgressBar.arc", Tokens.N_ARC_PROGRESS);
+        // OK LEFT OF CANCEL on every platform - the owner's rule, 2026-12-18.
+        UIManager.put("OptionPane.isYesLast", Boolean.FALSE);
+        // ONE KIND OF TAB, underlined, in every product - the design package's
+        // guideline, section 3. Unscaled: FlatLaf scales these itself.
+        UIManager.put("TabbedPane.tabType", "underlined");
+        UIManager.put("TabbedPane.tabHeight", Tokens.N_TAB_HEIGHT);
+        UIManager.put("TabbedPane.tabSelectionHeight", Tokens.N_TAB_UNDERLINE);
+        UIManager.put("TabbedPane.underlineColor", Tokens.COL_ACCENT);
+        UIManager.put("TabbedPane.contentSeparatorHeight", 1);
+        UIManager.put("TabbedPane.showTabSeparators", Boolean.FALSE);
 
         FlatLaf.setPreferredFontFamily(UiFonts.STR_FAMILY_UI);
     }

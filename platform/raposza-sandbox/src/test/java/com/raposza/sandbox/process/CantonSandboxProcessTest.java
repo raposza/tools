@@ -3,9 +3,9 @@
 package com.raposza.sandbox.process;
 
 import com.raposza.canton.install.CantonInstallation;
-import com.raposza.canton.install.Edition;
+import com.raposza.runtime.install.Edition;
 import com.raposza.canton.install.InstallSource;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.canton.topology.SandboxPorts;
 import com.raposza.runtime.process.ProcessException;
 import com.raposza.sandbox.topology.SandboxSpec;

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.canton.install;
 
+import com.raposza.runtime.install.VersionId;
+
 /**
  * One SDK version a window can offer, with the channel that would install it
  * and whether it is already on the machine.

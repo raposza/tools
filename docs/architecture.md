@@ -17,8 +17,6 @@ raposza/                    development aggregator, packaging pom
     raposza-spi/             translation SPI and capability declarations
     raposza-auth/            token and key material
     raposza-cache/           PackageCache_i on the filesystem, and its JSON
-    raposza-rawar/           RAWAR, the RAposza Web ARchive: a web directory's canonical
-                            hash, its descriptor, the .rawar file. Knows no Canton
     raposza-lf/              the Daml-LF archive reader, the AST mapping, TypeRegistry_i
     raposza-wire/            protobuf Value conversion, descriptor-driven, both ways
     raposza-admin/           the Canton admin API, spoken through descriptors
@@ -26,13 +24,14 @@ raposza/                    development aggregator, packaging pom
     raposza-render/          ValueRenderer_i, the JSON coercer
     caql-core/              the language: parser, runner, transcript, audit log
     raposza-target-2x/       Ledger API v1 client  (Canton 2.9, 2.10)
-    raposza-target-3x/       Ledger API v2 client  (Canton 3.4, 3.5)
+    raposza-target-3x/       Ledger API v2 client  (Canton 3.4 and later)
     raposza-test-idp/        local test identity provider
     raposza-settings/        the settings file, RaposzaSettings. Process supervision,
                             embedded PostgreSQL and free ports are
                             com.raposza:raposza-runtime, and LabNet, the native Splice
-                            LocalNet, is com.raposza:raposza-labnet - both from Maven Central
-    raposza-canton/          installations, config, overlays, node launching, DARs, PQS
+                            LocalNet, with PQS and the description file, is
+                            com.raposza:raposza-labnet - each its own project
+    raposza-canton/          installations, config, overlays, node launching, DARs
     raposza-sandbox/         the stack: what a sandbox IS, the order it starts in,
                             and what each Canton version supports
     raposza-bom/             bill of materials - NOT ACTIVE. No source, not in the
@@ -53,7 +52,8 @@ for a reason that has nothing to do with the class.
 root `pom.xml` lists `platform` and both applications, and each application
 takes `platform/pom.xml` as its parent. The intended structure is one
 independent build per application, each consuming released platform artefacts
-through `raposza-bom`. Nothing has been released, so the BOM is empty and the
+through `raposza-bom`. The applications are released together, as two jars of one
+version, and the platform modules are not published, so the BOM is empty and the
 aggregator stands in for it. Documentation describing the applications as
 independently versioned consumers of the BOM is describing the target and not
 this tree.
@@ -145,10 +145,9 @@ reading the client code needs the API generation.
 
 **Neither generation is "the supported one".** 2.x is a live parallel
 implementation maintained alongside 3.x, not a compatibility layer bolted
-underneath, and the two are at different stages in different places: the sandbox
-runs both, while the Ledger API client stack is complete on 2.x and a stub on
-3.x. Support is therefore stated per capability, and the matrix in the root
-`README.md` is the authoritative one.
+underneath, and the two are at different stages in different places. Support is
+therefore stated per capability, and the table in the root
+`README_LONG_TIME.md` is the authoritative one.
 
 **A target is discovered, never named.** `Target_i` implementations register
 through `java.util.ServiceLoader` and an application calls `Targets.only()`. No
@@ -423,27 +422,26 @@ meant would turn a typo into a write-enabled profile.
 
 ## 11. The window
 
-Three cards share the result area: the detail pane, the transaction tree and the
-contract table. `MainWindow` owns the card layout; each pane owns its own state
-and exposes listeners rather than reaching back.
+Two cards share the result area: the detail pane and the transaction tree.
+`ParticipantPane`, one per tab, owns the card layout; each card owns its own
+state and exposes listeners rather than reaching back.
 
-**The contract table shows what was read, and says so.** Its filters and its
-search run over the loaded rows and never call the participant - Reload in the
-navigator is the only path to fresh data. The row count and the read cap are
-stated above the rows rather than in a tooltip, because a sortable table reads as
-a query interface and the one sentence that says otherwise has to be where the
-eye already is. Derivation lives in `ContractRows`, which contains no Swing and
-is tested without a display.
+**The navigator shows what was read, and says so.** Its filter leaves out
+templates that were loaded and never calls the participant, and the headings
+count what it hides and name the read cap. Fresh data comes from Auto reload
+above the list: ticking it reads at once, and while it is ticked it asks the
+ledger end every two seconds for the tab in front and reads only when it, or the
+list of packages, has changed.
 
-**A resolved identifier selects itself** in the navigator and the table, matched
+**A resolved identifier selects itself** in the navigator, matched
 on identity rather than on the label - labels are truncated, package-qualified or
 display names, any of which would select the wrong node. The programmatic
 selection does not fire the selection listeners, which would otherwise overwrite
 the resolution's own rendering one frame later.
 
-**Only one text field reaches the participant.** The navigator filter and the
-table's search narrow what is loaded; the resolver asks. All three say which they
-are, in the label, the placeholder and the not-found text.
+**A right click on an identifier copies it whole.** `IdCopy` finds it by its
+position in the text the pane was painted from, so the short form on screen and
+an identifier that is no link make no difference.
 
 **The window icon is exported at build.** `apps/workbench/src/main/svg/icon.svg`
 is the master, its letter converted to paths so the render depends on no

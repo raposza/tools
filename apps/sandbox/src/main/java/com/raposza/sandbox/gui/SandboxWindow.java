@@ -14,12 +14,14 @@ import com.raposza.canton.install.ToolchainAdvice;
 import com.raposza.canton.install.ToolchainInstall;
 import com.raposza.canton.install.ToolchainLauncher;
 import com.raposza.canton.install.ToolchainRoots;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.canton.jdbc.PgShim;
 import com.raposza.canton.process.CantonProcess;
-import com.raposza.canton.pqs.PqsOAuth;
-import com.raposza.canton.pqs.PqsSpec;
-import com.raposza.canton.pqs.ScribeProcess;
+import com.raposza.labnet.SnapshotRules;
+import com.raposza.labnet.Snapshots;
+import com.raposza.labnet.pqs.PqsOAuth;
+import com.raposza.labnet.pqs.PqsSpec;
+import com.raposza.labnet.pqs.ScribeProcess;
 import com.raposza.canton.topology.AuthOverlay;
 import com.raposza.canton.topology.SandboxPorts;
 import com.raposza.canton.topology.StorageOverlay;
@@ -33,24 +35,28 @@ import com.raposza.labnet.LocalNetSpec;
 import com.raposza.runtime.db.PostgresCoordinates;
 import com.raposza.labnet.LocalNetRunner;
 import com.raposza.labnet.LocalNetUi;
+import com.raposza.labnet.SetupBundle;
+import com.raposza.labnet.SetupDescription;
 import com.raposza.labnet.SpliceCheck;
 import com.raposza.labnet.SpliceInstallations;
+import com.raposza.labnet.WebLogin;
 import com.raposza.sandbox.StackComponent;
 import com.raposza.sandbox.app.JwtMintProcess;
+import com.raposza.sandbox.app.LabNetLogin;
 import com.raposza.sandbox.app.LocalNetPqs;
 import com.raposza.sandbox.app.MintRegistration;
 import com.raposza.sandbox.app.PqsLog;
+import com.raposza.sandbox.app.AppFronts;
+import com.raposza.sandbox.app.AppWiring;
 import com.raposza.sandbox.app.AuthSettings;
+import com.raposza.sandbox.app.ServerPack;
+import com.raposza.sandbox.app.SetupDoc;
 import com.raposza.sandbox.app.DarDescription;
 import com.raposza.sandbox.app.DiscoveryDar;
 import com.raposza.sandbox.app.DiscoveryDoc;
 import com.raposza.sandbox.app.DiscoveryNode;
 import com.raposza.sandbox.app.DiscoveryServer;
 import com.raposza.sandbox.app.ProviderUsers;
-import com.raposza.sandbox.app.RawarClient;
-import com.raposza.sandbox.app.RawarEnv;
-import com.raposza.sandbox.app.RawarServer;
-import com.raposza.sandbox.app.RawarSites;
 import com.raposza.sandbox.app.SandboxUsers;
 import com.raposza.sandbox.app.Milestones;
 import com.raposza.sandbox.app.ReadyReport;
@@ -58,6 +64,8 @@ import com.raposza.sandbox.app.SandboxOptions;
 import com.raposza.sandbox.app.SandboxService;
 import com.raposza.sandbox.caps.SandboxCapabilities;
 import com.raposza.sandbox.caps.SandboxFeature;
+
+import com.formdev.flatlaf.FlatClientProperties;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -73,6 +81,7 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.net.ConnectException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalTime;
@@ -108,6 +117,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
@@ -210,7 +220,7 @@ public final class SandboxWindow extends JFrame {
     private static final String STR_LOGGER_ZONKY = "io.zonky.test.db.postgres.embedded";
 
     /** The same problem as the two above, one tab along. */
-    private static final String STR_LOGGER_PQS = "com.raposza.canton.pqs";
+    private static final String STR_LOGGER_PQS = "com.raposza.labnet.pqs";
 
     private static final String STR_NOTE_PARTICIPANT_DATA =
             "Parties, users, packages and contracts go here. Not built - the source"
@@ -248,12 +258,6 @@ public final class SandboxWindow extends JFrame {
     private final transient DiscoveryServer discovery = new DiscoveryServer();
 
     /**
-     * The RAWAR server - `rawar.md` section 5. The window's, like the
-     * discovery endpoint, and it serves from the same snapshot.
-     */
-    private final transient RawarServer rawar = new RawarServer();
-
-    /**
      * The last document, built on the event thread and read by the discovery
      * handler's own thread. VOLATILE because those are two threads and this is
      * the whole of what passes between them.
@@ -285,7 +289,7 @@ public final class SandboxWindow extends JFrame {
     /** The machine is being read - {@link #machineCheck}. */
     private boolean flagMachineChecking;
 
-    /** Hidden unless this machine has nothing to start - LocalNetND only. */
+    /** Hidden unless this machine has nothing to start - LabNet only. */
     private final ToolchainBanner banner = new ToolchainBanner();
 
     /**
@@ -301,7 +305,7 @@ public final class SandboxWindow extends JFrame {
     private final transient AviationSession aviation;
 
     /**
-     * The Pharma fixture, which is offered once per window on the LocalNetND
+     * The Pharma fixture, which is offered once per window on the LabNet
      * topology and put on the ledger once per start.
      *
      * ASSIGNED IN THE CONSTRUCTOR for the same reason as the field above.
@@ -399,7 +403,7 @@ public final class SandboxWindow extends JFrame {
     private transient String strFoundingTried;
 
     /**
-     * The LocalNetND key the Settings tab was last shown for, so that a move
+     * The LabNet key the Settings tab was last shown for, so that a move
      * to another network is told apart from the same one read again.
      */
     private transient String strKeyLocalNetShown;
@@ -455,6 +459,15 @@ public final class SandboxWindow extends JFrame {
     private transient boolean flagPharmaBusy;
 
     /**
+     * Whether the running stack is being given its test data.
+     *
+     * NOT THE TWO ABOVE. They are also up while a fixture is only BUILT, which
+     * a stack that already runs knows nothing about. This one is what the
+     * discovery document's `ready` waits for.
+     */
+    private transient boolean flagFixtureRunning;
+
+    /**
      * Whether a snapshot was taken in this window.
      *
      * WHAT KEEPS THE FIXTURE ON DISK AT CLOSE. Without one, the staged
@@ -486,7 +499,7 @@ public final class SandboxWindow extends JFrame {
 
     /**
      * THE ORDER HIS WORKBENCH TABS TAKE - `todo.md` A-37, app-provider,
-     * app-user, then sv - and the LocalNetND DARs tabs follow it, so the two
+     * app-user, then sv - and the LabNet DARs tabs follow it, so the two
      * windows list the participants the same way. A topology that is not the
      * stock three keeps the RULE rather than the names: every participant in
      * list order, the SV last.
@@ -521,7 +534,7 @@ public final class SandboxWindow extends JFrame {
     }
 
     /**
-     * ONE DARs TAB PER PARTICIPANT ON LOCALNETND - his decision, 2026-09-23,
+     * ONE DARs TAB PER PARTICIPANT ON LABNET - his decision, 2026-09-23,
      * `todo.md` section 9's DAR workflow, break 3. Each is the live pane on that
      * participant's own admin port, so a DAR the Pharma fixture uploaded is
      * listed on the two participants it went to, and Upload, Remove, Vet and
@@ -542,11 +555,18 @@ public final class SandboxWindow extends JFrame {
     private transient volatile String strTopologyPublished = DiscoveryDoc.STR_TOPOLOGY_SANDBOX;
 
     /**
-     * The Web tab: every page this window serves - LocalNetND's UIs, each
-     * participant's JSON Ledger API and the RAWARs - with its node and URL.
+     * The Web tab: every page this window serves - LabNet's UIs, each
+     * participant's JSON Ledger API and the web fronts - with its node and URL.
      * His instruction, 2026-10-02; `todo.md` A-40 before it.
      */
     private final WebPane paneWeb = new WebPane();
+
+    /** The app servers of the description file - the Apps tab. */
+    private final AppsPane paneApps = new AppsPane();
+
+    /** Their start once the stack is up, and their stop before it goes. */
+    private final transient AppsControl apps = new AppsControl(paneApps,
+            strLine -> SwingUtilities.invokeLater(() -> milestone(strLine)));
 
     /** OIDC's Users tab: who can sign in, on which node, with which password. */
     private final UsersPane paneUsers = new UsersPane();
@@ -564,9 +584,9 @@ public final class SandboxWindow extends JFrame {
 
     /** The state line and the milestone when the ledger's users were not written. */
     private static final String STR_USERS_REGISTER_FAILED =
-            "OIDC user registration FAILED, a RAWAR page cannot sign in - ";
+            "OIDC user registration FAILED, the ledger's users cannot sign in - ";
 
-    /** What the running LocalNetND verifies, which decides the password column. */
+    /** What the running LabNet verifies, which decides the password column. */
     private transient LocalNetAuth authLocalRunning;
 
     private static final String STR_TAB_JSON_API = "JSON API";
@@ -652,11 +672,14 @@ public final class SandboxWindow extends JFrame {
     private final LogPane logPqs = new LogPane();
 
     /**
-     * SCRIBE ON THE LocalNetND TOPOLOGY, which this window owns rather than
+     * SCRIBE ON THE LabNet TOPOLOGY, which this window owns rather than
      * the stack - `LocalNetPqs` says why it cannot be the stack's. Null when
      * PQS is OFF, when nothing is running, or before it has started.
      */
-    private transient ScribeProcess procPqsLocal;
+    private transient volatile ScribeProcess procPqsLocal;
+
+    /** Whether that scribe has said it streams. Event thread. */
+    private transient boolean flagPqsReady;
 
     /**
      * WHAT THE PQS PANE SHOWS, which is not what scribe printed - his
@@ -664,7 +687,7 @@ public final class SandboxWindow extends JFrame {
      */
     private final transient PqsLog logPqsPretty = new PqsLog();
 
-    /** LocalNetND's splice namespace - D-791, the logs are BY SOURCE. */
+    /** LabNet's splice namespace - D-791, the logs are BY SOURCE. */
     private final LogPane logSplice = new LogPane();
 
     /** And the pages this process serves itself. */
@@ -680,6 +703,14 @@ public final class SandboxWindow extends JFrame {
     private final PostgresDataPane paneDataPostgres = new PostgresDataPane(this::service);
 
     private final JButton btnStart = new JButton("Start");
+
+    /**
+     * WHICH DESCRIPTION FILE START TAKES, above the button: two files of one
+     * name in two directories looked the same here - tools-69. An area and not
+     * a label, because a label cuts a long path off at its end, where the
+     * name is. Hidden when there is nothing to name.
+     */
+    private final JTextArea areaFileSetup = new JTextArea();
 
     private final JButton btnStop = new JButton("Stop");
 
@@ -825,6 +856,18 @@ public final class SandboxWindow extends JFrame {
      */
     private transient LocalNetRunner runner;
 
+    /** Set while a setup is packed for a server. Event thread. */
+    private transient boolean flagPacking;
+
+    /** LabNet's login as the pages that are up ask for it, else none. Event thread. */
+    private transient LabNetLogin loginWeb = LabNetLogin.NONE;
+
+    /**
+     * What is written once everything this start was asked for serves, up to
+     * the time it took, or null when there is nothing to write. Event thread.
+     */
+    private transient String strUpPending;
+
     /**
      * SET WHEN STOP IS PRESSED DURING A START, and read by whichever of
      * {@link #startDone} and {@link #startFailed} the start thread reaches.
@@ -863,7 +906,7 @@ public final class SandboxWindow extends JFrame {
     private final transient String strTopology;
 
     /**
-     * THE LOCALNETND PARTICIPANTS IN PORT ORDER - his instruction of
+     * THE LABNET PARTICIPANTS IN PORT ORDER - his instruction of
      * 2026-11-17, answered through {@link TopologyDialog}'s Advanced panel.
      * Empty in the single topology, where there is no list to carry.
      */
@@ -894,10 +937,25 @@ public final class SandboxWindow extends JFrame {
      *
      * @param options what the command line asked for, used to pre-fill the form
      * @param strTopologyNew which stack this window drives
-     * @param lstRoleNew the LocalNetND participants in port order
+     * @param lstRoleNew the LabNet participants in port order
      */
     public SandboxWindow(SandboxOptions options, String strTopologyNew,
             List<String> lstRoleNew) {
+        this(options, strTopologyNew, lstRoleNew, null);
+    }
+
+
+    /**
+     * THE SAME, OPENED FROM A DESCRIPTION FILE: the Apps tab is on that file
+     * and the Splice box on the version it states.
+     *
+     * @param options what the command line asked for, used to pre-fill the form
+     * @param strTopologyNew which stack this window drives
+     * @param lstRoleNew the LabNet participants in port order
+     * @param fileSetup the description file that named them, or null
+     */
+    public SandboxWindow(SandboxOptions options, String strTopologyNew,
+            List<String> lstRoleNew, Path fileSetup) {
         super(strTitleFor(strTopologyNew));
         this.strTopology = strTopologyNew;
         this.lstRole = List.copyOf(lstRoleNew);
@@ -927,13 +985,16 @@ public final class SandboxWindow extends JFrame {
             // six rows came up empty, all of them visible, and a start read
             // blanks out of them.
             form.setAuth(authLocalNetDefault());
-            // THE NAME THE STACK KNOWS ON THE LEFT, THE ONE A PERSON READS
+            // THE ONE A PERSON READS ON THE LEFT, THE NAMES THE STACK KNOWS
             // ON THE RIGHT. PQS is listed and reports OFF until there is one.
-            Map<String, String> mapLamp = new LinkedHashMap<>();
-            mapLamp.put(LocalNetRunner.STR_COMP_POSTGRES, "PostgreSQL");
-            mapLamp.put(LocalNetRunner.STR_NS_SPLICE, "Splice");
-            mapLamp.put(LocalNetRunner.STR_COMP_WEB, "Web");
-            mapLamp.put(StackComponent.STR_PQS, "PQS");
+            // SPLICE'S OWN PAGES COUNT FOR SPLICE, which is green only when
+            // they serve too - his decision, 2026-12-20. The light Web is the
+            // description's web fronts.
+            Map<String, List<String>> mapLamp = new LinkedHashMap<>();
+            mapLamp.put("PostgreSQL", List.of(LocalNetRunner.STR_COMP_POSTGRES));
+            mapLamp.put("Splice", List.of(LocalNetRunner.STR_NS_SPLICE,
+                    LocalNetRunner.STR_COMP_WEB));
+            mapLamp.put("PQS", List.of(StackComponent.STR_PQS));
             lamps.setLamps(mapLamp);
         }
 
@@ -992,8 +1053,7 @@ public final class SandboxWindow extends JFrame {
         }
         tabs.addTab("DARs", tabsDars);
         // WEB AT THE TOP LEVEL, ON BOTH TOPOLOGIES - his instruction,
-        // 2026-10-02. The pages are the RAWARs as well as Splice's UIs, and a
-        // RAWAR is served on either topology.
+        // 2026-10-02. A description's web fronts are served on either.
         tabs.addTab(STR_TAB_WEB, paneWeb);
         // USERS UNDER OIDC, NOT BESIDE IT: they are the provider's users -
         // his instruction, 2026-10-02, and the A-40 reasoning before it.
@@ -1003,14 +1063,30 @@ public final class SandboxWindow extends JFrame {
         tabs.addTab(STR_TAB_OIDC, tabsOidc);
         paneWeb.useRefresh(this::webRefresh);
         // AND WHENEVER THE TAB IS OPENED, so the list is current without a
-        // click - a RAWAR added on disk is served at once, and the tab that
-        // names them should not lag behind the server.
+        // click.
         tabs.addChangeListener(evt -> {
             if (tabs.getSelectedComponent() == paneWeb)
                 webRefresh();
         });
+        // APP SERVERS, ON BOTH TOPOLOGIES - phase 4 of the app platform plan,
+        // its decision 3.
+        tabs.addTab(AppsPane.STR_TAB, paneApps);
+        apps.open(isLocalNet() ? AppsControl.STR_SETUP_LABNET : AppsControl.STR_SETUP_SANDBOX,
+                lstSeedApps(), fileSetup);
+        if (fileSetup != null)
+            useSpliceOf(paneApps.doc());
+        paneApps.useDocSink(this::fileSetupRefresh);
+        fileSetupRefresh();
+        apps.useSettledSink(this::appsRefresh);
+        apps.useDarsSink(this::darsLiveRefresh);
+        apps.useFrontsSink(this::webRefresh,
+                strLine -> paneWeb.access(WebAccess.strLocalNet(strLine)));
         // SETTINGS stays last on both topologies.
         tabs.addTab("Settings", paneSettings);
+        // HOW THE WINDOW LOOKS IS NOT ONE OF THEM - the owner's instruction,
+        // 2026-12-18: those are the application's, these are the UI's.
+        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TRAILING_COMPONENT,
+                UiSettingsDialog.gear(this));
 
         lblFooter.setForeground(GuiTheme.colMuted());
         // THE LAST MILESTONE, not a standing notice. What stood here said
@@ -1039,9 +1115,6 @@ public final class SandboxWindow extends JFrame {
         // The debug log's header carries these facts at length; these two
         // lines are the ones that arrive without being asked for.
         greetMachine();
-        // EVERY REQUEST TO A RAWAR, on the Web tab - his instruction,
-        // 2026-10-04. Set once; the server keeps it across its rebinds.
-        rawar.useAccess(access -> paneWeb.access(WebAccess.strRawar(access)));
         // ONE SHOT. A repeating timer would put the footer back every three
         // seconds for the life of the window, which is a repaint per tick
         // forever to undo something that was already undone.
@@ -1071,13 +1144,16 @@ public final class SandboxWindow extends JFrame {
         pharma.useSettingsSink(paneSettings::refresh);
         aviation.useSettingsSink(paneSettings::refresh);
         paneSettings.useFoundingAction(this::resetFoundingRequested);
+        paneSettings.useServerActions(paneApps::exportDescription,
+                ServerPack.isPackable(System.getProperty("os.name")) ? this::packRequested
+                        : null);
         // AFTER THE WINDOW IS ON THE SCREEN. The dialog is modal and owned by
         // this frame; raised from inside the constructor it would have a
         // parent that is not showing yet.
         //
         // AND ONE FIXTURE PER TOPOLOGY. Aviation is the Sandbox's - one
         // participant, seven roles inside one organisation - and Pharma is
-        // LocalNetND's, because `fixture_pharma.md` is about two organizations
+        // LabNet's, because `fixture_pharma.md` is about two organizations
         // on two participants and the other topology has one. Asking both
         // would be two dialogs at open, of which one can never be answered
         // usefully.
@@ -1113,6 +1189,10 @@ public final class SandboxWindow extends JFrame {
             // once the Users tab has read every user - `LampBar.healthOidc`.
             lamps.setOidcHealth(LampBar.healthOidc(paneJwt.isProviderUp(),
                     JwtMintProcess.isExternal(), flagUsersComplete));
+            // A SCRIBE THAT WENT says so here: no stack watches this one.
+            if (flagPqsReady && procPqsLocal != null && !procPqsLocal.isRunning())
+                lamps.setPqsHealth(SandboxService.Health.DOWN);
+            appsRefresh();
             paneJsonApi.refresh();
             // THE SNAPSHOT THE DISCOVERY ENDPOINT SERVES, built here because
             // this is a tick that already holds the event thread. Reading the
@@ -1148,7 +1228,7 @@ public final class SandboxWindow extends JFrame {
             entry.getValue().useAdminPort(() -> nPortAdminLocal(strRole));
             entry.getValue().useNoteSink(strLine -> milestone(strRole + ": " + strLine));
             // WHERE EVERY VERSION'S DAR STORE HANGS - `<home>/sandbox/<version>/dars`.
-            // LocalNetND has no store of its own, and a chooser opening in the
+            // LabNet has no store of its own, and a chooser opening in the
             // home directory started as far from a built DAR as it could.
             entry.getValue().useDarDirectory(() -> RaposzaSettings.current().dirSandbox());
             entry.getValue().useDarStore(this::dirDarsLocal);
@@ -1158,7 +1238,6 @@ public final class SandboxWindow extends JFrame {
         installChanged(form.selected());
         // LAST, so the first document describes a window that is fully wired.
         discoveryRebind();
-        rawarRebind();
         webRefresh();
     }
 
@@ -1166,47 +1245,139 @@ public final class SandboxWindow extends JFrame {
     /**
      * Rebuilds the Web tab from what is serving right now. Event thread.
      *
-     * THE RAWARS ARE LISTED WITH NO STACK, because the server that serves them
-     * is the window's and a developer edits pages before starting anything.
-     * The stack's own rows - LocalNetND's UIs, the JSON Ledger APIs - only
-     * while it runs.
+     * The stack's own rows - LabNet's UIs, the JSON Ledger APIs - and the
+     * description's web fronts are there only while they are up.
      */
     private void webRefresh() {
-        List<WebPane.Row> lstRow = new ArrayList<>();
-        String strNodeRawar;
+        // THE DESCRIPTION'S OWN PAGES FIRST: they are what a person with app
+        // servers opens.
+        List<LocalNetUi.Page> lstPageFront = apps.lstPageFronts();
+        LabNetLogin loginHere = loginNow(!lstPageFront.isEmpty() || isLabNetWebUp());
+        Map<String, String> mapFront = new LinkedHashMap<>();
+        for (LocalNetUi.Page page : lstPageFront) {
+            String strFront = AppFronts.strNameOf(page);
+            mapFront.put(strFront, page.strUrl());
+            String strUser = loginHere.strUserOf(page.strUrl(), null);
+            if (strUser != null)
+                mapFront.put(strFront + " user", strUser);
+            String strPassword = loginHere.strPasswordOwn(page.strUrl(), null);
+            if (strPassword != null)
+                mapFront.put(strFront + " password", strPassword);
+        }
+        status.setFronts(mapFront, loginHere.mapRow());
+        // A FRONT IS NOT A PARTICIPANT'S PAGE to LabNet's login, though its
+        // row names the unit.
+        List<WebPane.Row> lstRow = new ArrayList<>(WebPane.lstRowPage(lstPageFront,
+                page -> loginHere.strUserOf(page.strUrl(), null)));
         if (isLocalNet()) {
-            strNodeRawar = DiscoveryNode.STR_ROLE_APP_PROVIDER;
             LocalNetRunner runnerHere = runner;
             if (runnerHere != null && stateNow == SandboxService.State.RUNNING)
                 lstRow.addAll(WebPane.lstRowLocalNet(runnerHere.lstPageWeb(),
+                        page -> loginHere.strUserOf(page.strUrl(), page.strRole()),
                         mapJsonLocal(runnerHere)));
         }
         else {
-            strNodeRawar = StorageOverlay.STR_NODE_PARTICIPANT;
             SandboxService serviceHere = service;
             String strPortJson = serviceHere == null || !serviceHere.isRunning() ? null
                     : serviceHere.report().value(ReadyReport.KEY_JSON_API);
             if (strPortJson != null)
-                lstRow.addAll(WebPane.lstRowJson(Map.of(strNodeRawar,
+                lstRow.addAll(WebPane.lstRowJson(Map.of(StorageOverlay.STR_NODE_PARTICIPANT,
                         "http://127.0.0.1:" + strPortJson)));
         }
-        // THE STATE LINE SAYS WHERE THE RAWARS ARE READ FROM, WHAT IS NOT
-        // SERVED AND WHEN. A Refresh that found nothing new looked exactly
-        // like a Refresh that did nothing - 2026-10-02, his report - and a
-        // RAWAR put anywhere but this directory is never found.
-        String strState;
-        if (rawar.isRunning()) {
-            RawarSites.Scan scanNow = rawar.scan();
-            lstRow.addAll(WebPane.lstRowRawar(scanNow, rawar.nPort(), strNodeRawar));
-            strState = "RAWARs from " + rawar.dirRoot()
-                    + (scanNow.lstProblem().isEmpty() ? ""
-                            : " - NOT SERVED: " + String.join("; ", scanNow.lstProblem()))
-                    + " - refreshed " + LocalTime.now().withNano(0);
+        // THE TIME, because a Refresh that found nothing new looked exactly like
+        // one that did nothing - 2026-10-02, his report.
+        paneWeb.show(lstRow, (lstRow.isEmpty() ? "nothing is served - " : "") + "refreshed "
+                + LocalTime.now().withNano(0));
+    }
+
+
+    /** The path above Start, as the Apps tab has it now. Event thread. */
+    private void fileSetupRefresh() {
+        Path file = apps.fileNamed();
+        areaFileSetup.setText(file == null ? "" : "Description file: "
+                + file.toAbsolutePath().normalize());
+        areaFileSetup.setVisible(file != null);
+    }
+
+
+    /**
+     * The lights AppSrv and Web, and the line that waits for them. Event
+     * thread; every {@link #N_MS_LAMP}, and at once when a start of the app
+     * servers has ended.
+     *
+     * "LabNet up in XX seconds" IS WRITTEN WHEN EVERYTHING SERVES - his
+     * instruction, 2026-12-20: the stack, PQS when it is on, every app server
+     * and every web front, in one place with the lights, so the line never
+     * comes before they are green. What did not come up has said so, and then
+     * there is no such line.
+     */
+    private void appsRefresh() {
+        SandboxService.Health healthApps = apps.healthApps();
+        SandboxService.Health healthFronts = apps.healthFronts();
+        lamps.setAppsHealth(healthApps);
+        lamps.setWebHealth(healthFronts);
+        if (strUpPending == null || stateNow != SandboxService.State.RUNNING
+                || apps.isStarting())
+            return;
+        SandboxService.Health healthPqs = isLocalNet() ? lamps.healthPqs() : service.healthPqs();
+        if (apps.isFailed() || healthPqs == SandboxService.Health.DOWN) {
+            strUpPending = null;
+            return;
         }
-        else {
-            strState = rawar.strStatus(RaposzaSettings.current().nPortRawar());
-        }
-        paneWeb.show(lstRow, strState);
+        if (!LampBar.isServing(healthPqs, healthApps, healthFronts))
+            return;
+        // THE WALL CLOCK, the same instrument on both topologies: between the
+        // component milestones sit the port wait, the bootstrap and the DARs,
+        // and a total that left those out would be a smaller number than the
+        // one the reader just sat through.
+        String strLine = strUpPending + Milestones.strTimeOf(
+                Duration.ofNanos(System.nanoTime() - nNanoStart));
+        strUpPending = null;
+        milestone(strLine);
+        if (!isLocalNet())
+            footerSettles(STR_FOOTER_RUNNING);
+    }
+
+
+    /**
+     * The stack is up and the app servers have been asked for. Event thread.
+     *
+     * @param strLine what to write once everything serves, up to the time
+     */
+    private void upExpected(String strLine) {
+        this.strUpPending = strLine;
+        appsRefresh();
+    }
+
+
+    /** The stack is going or did not come up: nothing is waited for. Event thread. */
+    private void upForget() {
+        this.strUpPending = null;
+        apps.forget();
+    }
+
+
+    /** @return whether LabNet runs and serves Splice's pages */
+    private boolean isLabNetWebUp() {
+        LocalNetRunner runnerHere = runner;
+        return runnerHere != null && stateNow == SandboxService.State.RUNNING
+                && !runnerHere.lstPageWeb().isEmpty();
+    }
+
+
+    /**
+     * READ ONCE WHILE THE PAGES ARE UP: a file edited meanwhile is in force at
+     * the next start, and until then the list keeps what the form takes.
+     *
+     * @param flagPages whether a page is served that asks for LabNet's login
+     * @return the login, or {@link LabNetLogin#NONE}
+     */
+    private LabNetLogin loginNow(boolean flagPages) {
+        if (!flagPages)
+            loginWeb = LabNetLogin.NONE;
+        else if (loginWeb == LabNetLogin.NONE)
+            loginWeb = LabNetLogin.read(WebLogin.fileHome());
+        return loginWeb;
     }
 
 
@@ -1217,7 +1388,7 @@ public final class SandboxWindow extends JFrame {
      * Every row is a user the OIDC SERVER holds - his instruction, 2026-10-04,
      * "The tab belongs to the freakin' server" - so it is read whenever the
      * window's own server runs, with or without a stack. What the window knows
-     * besides is the node: on LocalNetND the role users the start registered -
+     * besides is the node: on LabNet the role users the start registered -
      * `registerAtProvider`; on the single participant every ledger user, which
      * this read writes to the server when the server lacks it - `SandboxUsers`
      * - so a user a Daml script made after the start can sign in within a tick.
@@ -1310,7 +1481,7 @@ public final class SandboxWindow extends JFrame {
      * The read itself. OFF the event thread: it is HTTP, and a first mint
      * waits for the server.
      *
-     * @param lstKnown the rows for the role users a running LocalNetND wrote
+     * @param lstKnown the rows for the role users a running LabNet wrote
      * @param read the single participant's ledger, or null
      * @param flagSettled whether no start or stop was under way
      * @param nEpoch {@link #cntUsersEpoch} when the read was asked for
@@ -1429,74 +1600,6 @@ public final class SandboxWindow extends JFrame {
         if (JwtMintProcess.isExternal())
             return "an external provider - its users are managed there";
         return "auth is off - no token is checked, so nobody signs in";
-    }
-
-
-    /**
-     * Binds the RAWAR server, or says why it could not - the shape and the
-     * reasons of {@link #discoveryRebind}: silent on success, a notice and
-     * not a dialog on a conflict.
-     *
-     * A MOVED HOME MOVES THE PAGES. The directory is read from the settings
-     * every time, so a bind that kept the old one would serve the RAWARs of a
-     * home the Settings tab no longer names.
-     */
-    private void rawarRebind() {
-        RaposzaSettings settingsNow = RaposzaSettings.current();
-        int nPortWanted = settingsNow.nPortRawar();
-        Path dirWanted = settingsNow.dirRawars();
-        if (rawar.isRunning() && rawar.nPort() == nPortWanted && dirWanted.equals(rawar.dirRoot()))
-            return;
-        try {
-            rawar.start(nPortWanted, dirWanted, () -> docDiscovery);
-        }
-        catch (IOException ex) {
-            milestone("RAWAR port " + nPortWanted + " is in use - change the RAWAR port on the"
-                    + " Settings tab");
-        }
-    }
-
-
-    /**
-     * Says where the RAWARs are, once a stack is up, and registers their
-     * client at the window's own provider when it is checking clients -
-     * {@link RawarClient}. Off the event thread: the provider is a request
-     * away.
-     *
-     * NOTHING WHEN NONE IS SERVED. A developer who has written no page has
-     * nothing to be told about, and a line per start saying so is noise.
-     */
-    private void rawarAnnounce() {
-        if (!rawar.isRunning())
-            return;
-        List<String> lstMount = rawar.scan().lstMount();
-        if (lstMount.isEmpty())
-            return;
-        milestone("RAWARs - " + rawar.strStatus(rawar.nPort()));
-        AuthSettings authHere = form.auth();
-        if (JwtMintProcess.isExternal() || authHere == null || !authHere.mode().flagTargets()
-                || !paneJwt.isMintRunning())
-            return;
-        List<String> lstRedirect = RawarEnv.lstRedirect(rawar.nPort(), lstMount);
-        Thread thread = new Thread(() -> {
-            try {
-                String strLine = RawarClient.strRegister(JwtMintProcess.strUrlBase(), lstRedirect);
-                SwingUtilities.invokeLater(() -> paneJwt.note(strLine));
-            }
-            catch (IOException ex) {
-                String strLine = "RAWAR client registration FAILED, the pages cannot sign in - "
-                        + ex.getMessage();
-                SwingUtilities.invokeLater(() -> {
-                    paneJwt.note(strLine);
-                    milestone(strLine);
-                });
-            }
-            catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            }
-        }, "raposza-rawar-client");
-        thread.setDaemon(true);
-        thread.start();
     }
 
 
@@ -1631,12 +1734,12 @@ public final class SandboxWindow extends JFrame {
                 JwtMintProcess.isExternal() ? DiscoveryDoc.STR_MODE_EXTERNAL
                         : DiscoveryDoc.STR_MODE_EMBEDDED,
                 JwtMintProcess.mapProvider(), lstNode, lstDar,
-                flagUp ? strSnapshotRunning : null);
+                flagUp ? strSnapshotRunning : null, flagFixtureRunning);
     }
 
 
     /**
-     * WHAT THE WINDOW PUBLISHES ON THE LOCALNETND TOPOLOGY - `todo.md` A-31 (1).
+     * WHAT THE WINDOW PUBLISHES ON THE LABNET TOPOLOGY - `todo.md` A-31 (1).
      *
      * <h2>Why it is a method of its own and not a widened one</h2>
      *
@@ -1683,7 +1786,7 @@ public final class SandboxWindow extends JFrame {
 
         List<DiscoveryNode> lstNode = new ArrayList<>();
         if (flagUp && instStock != null) {
-            for (String strRole : lstRoleHere()) {
+            for (String strRole : lstRoleLiveHere()) {
                 lstNode.add(new DiscoveryNode(strRole, strRole, form.auth(),
                         JwtMintProcess.strUrlJwks(),
                         paneJwt.strUrlTokenFor(JwtPane.STR_USER_ADMIN),
@@ -1715,7 +1818,7 @@ public final class SandboxWindow extends JFrame {
                 JwtMintProcess.isExternal() ? DiscoveryDoc.STR_MODE_EXTERNAL
                         : DiscoveryDoc.STR_MODE_EMBEDDED,
                 JwtMintProcess.mapProvider(), List.copyOf(lstNode), lstDar,
-                flagUp ? strSnapshotRunning : null);
+                flagUp ? strSnapshotRunning : null, flagFixtureRunning);
     }
 
 
@@ -1815,7 +1918,7 @@ public final class SandboxWindow extends JFrame {
         // whenever the profile names no directory of its own.
         paneDars.applyProfile(profile);
         form.applyCaps();
-        snapshots = Snapshots.ofVersion(instNew.version(), instNew.edition());
+        snapshots = Snapshots.ofRoot(VersionKey.strOf(instNew.version(), instNew.edition()));
         // THE FORM'S PORTS ARE IN THE KEY - D-852 - and the profile was applied
         // four lines up. Fields that are not ports leave no founding store
         // until the start, which refuses them by name.
@@ -1898,8 +2001,11 @@ public final class SandboxWindow extends JFrame {
 
         if (flagShow)
             tabs.insertTab(strTitle, null, comp, null, Math.min(idxWanted, tabs.getTabCount()));
-        else
+        else {
+            // OFF THE WINDOW AND KEPT, so a change of the UI scale takes it too.
+            UiRescale.alsoScale(comp);
             tabs.removeTabAt(idxNow);
+        }
     }
 
 
@@ -2018,8 +2124,16 @@ public final class SandboxWindow extends JFrame {
         pnlStack.setOpaque(false);
         form.setAlignmentX(LEFT_ALIGNMENT);
         pnlButtons.setAlignmentX(LEFT_ALIGNMENT);
+        areaFileSetup.setAlignmentX(LEFT_ALIGNMENT);
+        areaFileSetup.setEditable(false);
+        areaFileSetup.setOpaque(false);
+        areaFileSetup.setLineWrap(true);
+        areaFileSetup.setForeground(GuiTheme.colMuted());
+        // ITS GAP IS ITS OWN, so none is left when it is hidden.
+        areaFileSetup.setBorder(GuiTheme.borderScaled(0, 0, GuiTheme.N_GAP, 0));
         pnlStack.add(form);
         pnlStack.add(Box.createVerticalStrut(GuiTheme.scale(GuiTheme.N_GAP)));
+        pnlStack.add(areaFileSetup);
         pnlStack.add(pnlButtons);
         pnlStack.add(Box.createVerticalStrut(GuiTheme.scale(GuiTheme.N_GAP)));
 
@@ -2188,10 +2302,10 @@ public final class SandboxWindow extends JFrame {
 
 
     /**
-     * One LocalNetND participant's admin API, for its DARs tab.
+     * One LabNet participant's admin API, for its DARs tab.
      *
      * @param strRole sv, app-provider or app-user
-     * @return the port, or 0 when LocalNetND is not running
+     * @return the port, or 0 when LabNet is not running
      */
     private int nPortAdminLocal(String strRole) {
         LocalNetRunner runnerHere = runner;
@@ -2260,7 +2374,7 @@ public final class SandboxWindow extends JFrame {
     private JPanel buildLogsTab() {
         JTabbedPane inner = new JTabbedPane();
         if (isLocalNet()) {
-            // FOUR, BY SOURCE - D-791. LocalNetND is two JVMs and sv,
+            // FOUR, BY SOURCE - D-791. LabNet is two JVMs and sv,
             // app-provider and app-user share one of them, so three
             // participant tabs would be three views of one file.
             inner.addTab("PostGres", logPostgres);
@@ -2320,12 +2434,25 @@ public final class SandboxWindow extends JFrame {
     /**
      * @param options what the command line asked for
      * @param strTopology which stack the window drives
-     * @param lstRole the LocalNetND participants in port order
+     * @param lstRole the LabNet participants in port order
      * @return the window, on screen
      */
     public static SandboxWindow open(SandboxOptions options, String strTopology,
             List<String> lstRole) {
-        SandboxWindow window = new SandboxWindow(options, strTopology, lstRole);
+        return open(options, strTopology, lstRole, null);
+    }
+
+
+    /**
+     * @param options what the command line asked for
+     * @param strTopology which stack the window drives
+     * @param lstRole the LabNet participants in port order
+     * @param fileSetup the description file that named them, or null
+     * @return the window, on screen
+     */
+    public static SandboxWindow open(SandboxOptions options, String strTopology,
+            List<String> lstRole, Path fileSetup) {
+        SandboxWindow window = new SandboxWindow(options, strTopology, lstRole, fileSetup);
         window.setLocationRelativeTo(null);
         window.setVisible(true);
         // REVALIDATED ONCE IT IS ON SCREEN. Several of the panels size
@@ -2451,6 +2578,10 @@ public final class SandboxWindow extends JFrame {
 
 
     private void milestone(String strLine) {
+        // ON THE TERMINAL TOO - his instruction, 2026-12-16. What Main shows
+        // was in the pane alone, so the console of a run said nothing of a
+        // snapshot saved or started on, nor of the stack coming up.
+        LogTee.terminal("Main: " + strLine);
         // TWO PENDING LINES ARE ONE LINE THAT CHANGED ONLY WHEN THEY NAME
         // THE SAME SUBJECT. The gate wait reports `3 of 8`, then `4 of 8`,
         // and appending each would put eight lines in the pane and stop the
@@ -2559,9 +2690,8 @@ public final class SandboxWindow extends JFrame {
         // rebound would leave the endpoint on the number the tab no longer
         // shows.
         discoveryRebind();
-        rawarRebind();
         webRefresh();
-        // THE PORTS ARE IN THE LOCALNETND KEY - `todo.md` A-42. A first port or
+        // THE PORTS ARE IN THE LABNET KEY - `todo.md` A-42. A first port or
         // a PostgreSQL port saved here names another founding store and another
         // snapshot root, and the Settings tab and the list must say so before
         // the next start rather than after it. A stack that is up keeps its
@@ -2575,7 +2705,7 @@ public final class SandboxWindow extends JFrame {
         }
         CantonInstallation instNow = form.selected();
         if (instNow != null) {
-            snapshots = Snapshots.ofVersion(instNow.version(), instNow.edition());
+            snapshots = Snapshots.ofRoot(VersionKey.strOf(instNow.version(), instNow.edition()));
             refreshSnapshots();
         }
     }
@@ -2611,7 +2741,7 @@ public final class SandboxWindow extends JFrame {
 
         Thread threadInstall = new Thread(() -> {
             try {
-                // THE FIGURE REWRITES ONE LINE, as the LocalNetND banner's
+                // THE FIGURE REWRITES ONE LINE, as the LabNet banner's
                 // install shows its own.
                 ToolchainInstall install = ToolchainInstall.ofDefaults(
                         HostPlatform.ofDefaults(), ToolchainRoots.ofDefaults(),
@@ -2892,6 +3022,7 @@ public final class SandboxWindow extends JFrame {
         // start that runs the scripts has to set it again, as Pharma's does.
         this.flagAviationBusy = true;
         applyControls(stateNow);
+        this.flagFixtureRunning = true;
         milestone(AviationSession.STR_PHASE);
         footerSettles(STR_FOOTER_AVIATION);
         // THE LAMP SAYS IT IS UNDER WAY, as Pharma's does - his finding on the
@@ -2921,6 +3052,7 @@ public final class SandboxWindow extends JFrame {
                 : SandboxService.Health.DOWN);
         // AND THE BUTTON IS `applyControls`' BUSINESS, which `aviationIdle`
         // reaches: the fixture having run is exactly what closes it.
+        this.flagFixtureRunning = false;
         milestone(flagGreen ? STR_AVIATION_DONE : STR_AVIATION_FAILED);
         footerSettles(STR_FOOTER_RUNNING);
         aviationIdle();
@@ -3013,7 +3145,7 @@ public final class SandboxWindow extends JFrame {
 
 
     /**
-     * Puts the fixture on the LocalNetND that has just come up.
+     * Puts the fixture on the LabNet that has just come up.
      *
      * <h2>AFTER THE START, WHICH IS THE ONLY PLACE IT FITS</h2>
      *
@@ -3048,6 +3180,7 @@ public final class SandboxWindow extends JFrame {
         applyControls(stateNow);
         lamps.setFixtureShown(true);
         lamps.setFixtureHealth(SandboxService.Health.STARTING);
+        this.flagFixtureRunning = true;
         milestone(PharmaSession.STR_PHASE);
         footerSettles(STR_FOOTER_PHARMA);
         // THE SAME NUMBERING THE RUNNER WAS GIVEN - `portsLocalNet`. A literal
@@ -3067,6 +3200,7 @@ public final class SandboxWindow extends JFrame {
         boolean flagGreen = Boolean.TRUE.equals(flagOk);
         lamps.setFixtureHealth(flagGreen ? SandboxService.Health.UP
                 : SandboxService.Health.DOWN);
+        this.flagFixtureRunning = false;
         milestone(flagGreen ? STR_PHARMA_DONE : STR_PHARMA_FAILED);
         footerSettles(STR_FOOTER_RUNNING);
         pharmaIdle();
@@ -3141,7 +3275,7 @@ public final class SandboxWindow extends JFrame {
      * from a scan.
      */
     private void installSdkRequested() {
-        // ON LOCALNETND THE BOX HOLDS SPLICE, and the button beside it installs
+        // ON LABNET THE BOX HOLDS SPLICE, and the button beside it installs
         // Splice - todo.md A-38. It opened the Canton SDK dialog until then.
         if (isLocalNet()) {
             installSpliceRequested();
@@ -3323,10 +3457,10 @@ public final class SandboxWindow extends JFrame {
 
 
     /**
-     * OUTSIDE LocalNetND'S RUN DIRECTORY, which every start wipes before it
+     * OUTSIDE LabNet'S RUN DIRECTORY, which every start wipes before it
      * launches anything - `LocalNetRunner.useDataSource`.
      *
-     * @return where the Windows data source classes are placed for LocalNetND;
+     * @return where the Windows data source classes are placed for LabNet;
      *         `PgShim` adds its own directory under it
      */
     private static Path dirLocalNetShim() {
@@ -3439,7 +3573,7 @@ public final class SandboxWindow extends JFrame {
 
 
     /**
-     * PQS on the LocalNetND topology: started once the stack is up, against
+     * PQS on the LabNet topology: started once the stack is up, against
      * the app-provider ledger.
      *
      * HIS INSTRUCTION, 2026-09-22. `LocalNetPqs` holds every decision - the
@@ -3501,6 +3635,8 @@ public final class SandboxWindow extends JFrame {
         pqsSay("writing to database " + LocalNetSpec.STR_DB_PQS + " on "
                 + LocalNetRunner.STR_HOST + ":" + portsHere.nPortPostgres());
 
+        this.flagPqsReady = false;
+        ScribeProcess[] arrProc = new ScribeProcess[1];
         Thread threadPqs = new Thread(() -> {
             try {
                 String strToken = null;
@@ -3512,13 +3648,9 @@ public final class SandboxWindow extends JFrame {
                     strToken = JwtMintProcess.strMintBlocking(authNow, instStock.version(),
                             strUser, STR_NODE_LOCALNET, TIMEOUT_MINT);
                     if (strToken == null) {
-                        SwingUtilities.invokeLater(() -> {
-                            lamps.setPqsHealth(SandboxService.Health.DOWN);
-                            pqsSay("the mint did not answer in "
-                                    + TIMEOUT_MINT.toSeconds() + " s, so scribe was not"
-                                    + " started");
-                            milestone("PQS did not start - see the PQS tab");
-                        });
+                        SwingUtilities.invokeLater(() -> pqsFailed(null,
+                                "the mint did not answer in " + TIMEOUT_MINT.toSeconds()
+                                        + " s"));
                         return;
                     }
                 }
@@ -3551,38 +3683,91 @@ public final class SandboxWindow extends JFrame {
                 }
                 ScribeProcess procNew = LocalNetPqs.processFor(spec,
                         LocalNetRunner.STR_HOST, portsHere, dirWork);
+                arrProc[0] = procNew;
                 procNew.addOutputListener(strLine -> {
                     String strSaid = logPqsPretty.strFor(strLine);
                     if (strSaid != null)
                         SwingUtilities.invokeLater(() -> route(StackComponent.STR_PQS, strSaid));
                 });
-                procNew.start();
+                // HELD BEFORE IT IS STARTED, so a Stop during the wait below
+                // finds it.
                 SwingUtilities.invokeLater(() -> {
                     this.procPqsLocal = procNew;
-                    lamps.setPqsHealth(SandboxService.Health.UP);
                     pqsSay(spec.describe());
-                    // AND A LINE THAT SAYS IT IS ACTUALLY RUNNING. Without it
-                    // the tab ends at `database ready` and a scribe that is
-                    // ingesting looks exactly like one that stalled - which is
-                    // how it read at his console, 2026-09-22.
-                    pqsSay("scribe is running - health on "
-                            + LocalNetPqs.nPortHealth(portsHere));
                 });
+                procNew.start();
+                // GREEN WHEN IT STREAMS AND NOT WHEN ITS PROCESS EXISTS - his
+                // instruction, 2026-12-20. raposza-labnet's `SetupRunner`
+                // waits the same way.
+                if (!procNew.awaitReady(spec.timeoutReady()))
+                    throw new IllegalStateException("not ready within "
+                            + spec.timeoutReady().toSeconds() + " s");
+                SwingUtilities.invokeLater(() -> pqsReady(procNew,
+                        LocalNetPqs.nPortHealth(portsHere)));
             }
             catch (RuntimeException ex) {
-                // DOWN AND NOT OFF - `StackService_i.Health` draws that line:
-                // OFF says nothing will ever start it, and something just
-                // tried and failed.
-                SwingUtilities.invokeLater(() -> {
-                    lamps.setPqsHealth(SandboxService.Health.DOWN);
-                    pqsSay("did not start: " + ex.getMessage());
-                    // THE ONE PQS LINE THE MAIN LOG KEEPS.
-                    milestone("PQS did not start - see the PQS tab");
-                });
+                ScribeProcess procFailed = arrProc[0];
+                SwingUtilities.invokeLater(() -> pqsFailed(procFailed, ex.getMessage()));
             }
         }, "localnet-pqs-start");
         threadPqs.setDaemon(true);
         threadPqs.start();
+    }
+
+
+    /**
+     * Event thread.
+     *
+     * @param procHere the scribe that streams
+     * @param nPortHealth where it answers for its health
+     */
+    private void pqsReady(ScribeProcess procHere, int nPortHealth) {
+        if (isPqsGone(procHere))
+            return;
+        this.flagPqsReady = true;
+        lamps.setPqsHealth(SandboxService.Health.UP);
+        // A LINE THAT SAYS IT IS ACTUALLY RUNNING. Without it the tab ends at
+        // `database ready` and a scribe that is ingesting looks exactly like
+        // one that stalled - which is how it read at his console, 2026-09-22.
+        pqsSay("scribe is running - health on " + nPortHealth);
+    }
+
+
+    /**
+     * DOWN AND NOT OFF - `StackService_i.Health` draws that line: OFF says
+     * nothing will ever start it, and something just tried and failed. Event
+     * thread.
+     *
+     * @param procHere the scribe, or null when it did not come that far
+     * @param strWhy what went wrong
+     */
+    private void pqsFailed(ScribeProcess procHere, String strWhy) {
+        if (procHere != null && isPqsGone(procHere))
+            return;
+        lamps.setPqsHealth(SandboxService.Health.DOWN);
+        pqsSay("did not start: " + strWhy);
+        // THE ONE PQS LINE THE MAIN LOG KEEPS.
+        milestone("PQS did not start - see the PQS tab");
+    }
+
+
+    /**
+     * A STOP CAME WHILE IT STARTED. The stop has spoken for it already; a
+     * process that was launched behind the stop is taken down here.
+     *
+     * @param procHere the scribe a start brought up
+     * @return whether it is no longer this window's
+     */
+    private boolean isPqsGone(ScribeProcess procHere) {
+        if (procPqsLocal == procHere)
+            return false;
+        if (procHere.isRunning()) {
+            Thread threadStop = new Thread(() -> procHere.stop(TIMEOUT_PQS_STOP),
+                    "localnet-pqs-stop");
+            threadStop.setDaemon(false);
+            threadStop.start();
+        }
+        return true;
     }
 
 
@@ -3808,7 +3993,7 @@ public final class SandboxWindow extends JFrame {
             return;
         }
 
-        // WHICH CANTON, AND WHETHER LocalNetND RUNS THIS RELEASE AT ALL, BEFORE
+        // WHICH CANTON, AND WHETHER LabNet RUNS THIS RELEASE AT ALL, BEFORE
         // ANYTHING ELSE - his instructions, 2026-10-30: the line the release
         // names, never the newest of any line, and Splice 0.8 the lowest.
         SpliceCanton.Choice choice = choiceCanton();
@@ -3972,12 +4157,13 @@ public final class SandboxWindow extends JFrame {
 
         this.nNanoStart = System.nanoTime();
         separateRun();
+        sayFileSetup();
         milestone("Starting LabNet " + strVersion
                 + (strSnapshotRunning == null ? "" : " with snapshot " + strSnapshotRunning));
         // THE PARTICIPANTS, NAMED - his instruction of 2026-11-17. The list
         // is chosen before any window exists and nothing else in the log says
         // which one this run took.
-        milestone("Participants: " + String.join(", ", lstRoleHere()));
+        milestone("Participants: " + String.join(", ", lstRoleLiveHere()));
         // HIS WORDING, 2026-09-23 - the one start that runs twice as long says
         // so before the reader starts wondering why.
         if (flagFoundingPass)
@@ -3992,6 +4178,7 @@ public final class SandboxWindow extends JFrame {
         // would ever start it - for the whole 76 seconds of the stack start.
         if (form.pqs() != SandboxOptions.PqsMode.OFF)
             lamps.setPqsHealth(SandboxService.Health.PENDING);
+        apps.expect();
         this.strFailureLast = null;
         this.flagCancelStart = false;
         applyControls(SandboxService.State.STARTING);
@@ -4038,6 +4225,14 @@ public final class SandboxWindow extends JFrame {
         // that stop down with the JVM. See cancelStart.
         threadStart.setDaemon(false);
         threadStart.start();
+    }
+
+
+    /** The description file of this start in the main log, when there is one to name. */
+    private void sayFileSetup() {
+        String strLine = apps.strLineStart();
+        if (strLine != null)
+            milestone(strLine);
     }
 
 
@@ -4095,35 +4290,33 @@ public final class SandboxWindow extends JFrame {
             return;
         // THE ENDPOINT FIRST, because it is the one address in this table
         // that is the window's own rather than the stack's - and it was the
-        // one address the table did not have. A LocalNetND that came up with
+        // one address the table did not have. A LabNet that came up with
         // an unbound endpoint looked identical to one that came up.
         Map<String, String> mapRow = new LinkedHashMap<>();
         mapRow.put(ReadyReport.KEY_DISCOVERY, strPortDiscovery());
         mapRow.putAll(runnerHere.mapReach());
         status.setRows(mapRow);
         lamps.setStack(runnerHere);
-        rawarAnnounce();
         startLocalNetPqs();
         // EACH TAB READS ITS LIST NOW.
         for (DarsLivePane paneRole : mapDarsLocal.values()) {
             paneRole.refresh();
         }
-        webRefresh();
         enterState(SandboxService.State.RUNNING);
         applyControls(SandboxService.State.RUNNING);
-        // AFTER RUNNING: the Users tab lists the role users of a RUNNING stack.
+        // AFTER RUNNING: the Web tab and the status list take the pages and
+        // their login, and the Users tab the role users, of a RUNNING stack.
+        webRefresh();
         usersRefresh();
-        // THE WALL CLOCK, the same instrument the Sandbox path uses and the
-        // same phrasing: between the component milestones sit the port wait,
-        // the bootstrap and the founding, and a total that left those out
-        // would be a smaller number than the one the reader just sat through.
         discoveryWarnIfUnbound();
-        milestone("LabNet up in " + Milestones.strTimeOf(
-                Duration.ofNanos(System.nanoTime() - nNanoStart)));
         // AND NOTHING IS UPLOADED ON THIS PATH, so the ledger is founded and
         // empty right here - unlike the Sandbox, where the DARs go in during
         // the participant phase and the pass has to run DAR-free to find this
         // moment at all.
+        // THE APP SERVERS, once the network they call is up - and not on the
+        // founding pass, which stops this stack again at once.
+        if (!flagFoundingPass)
+            apps.start(appsFactsLocalNet(runnerHere));
         if (flagFoundingPass) {
             // THE FOUNDING SNAPSHOT IS TAKEN OF AN EMPTY LEDGER, so the fixture
             // waits: `foundingPassDone` stops the stack, copies the cluster and
@@ -4133,6 +4326,8 @@ public final class SandboxWindow extends JFrame {
             foundingPassDone();
             return;
         }
+        // NOT ON THE FOUNDING PASS, which takes this stack down again.
+        upExpected("LabNet up in ");
         runPharmaIfStaged();
     }
 
@@ -4186,8 +4381,14 @@ public final class SandboxWindow extends JFrame {
         // A SUCCESSFUL BIND IS STILL SILENT and a bind that is already good
         // returns on the first `if`, so the ordinary start says nothing new.
         discoveryRebind();
-        rawarRebind();
+        // A DESCRIPTION EDITED OUTSIDE THE WINDOW is asked about before the
+        // start, and one that was read again may state another Splice.
+        SetupDoc docWas = paneApps.doc();
+        if (!apps.isFileSettled())
+            return;
         if (isLocalNet()) {
+            if (paneApps.doc() != docWas)
+                useSpliceOf(paneApps.doc());
             startLocalNet();
             return;
         }
@@ -4218,7 +4419,7 @@ public final class SandboxWindow extends JFrame {
             // the next start runs on, so pressing Start twice runs the same
             // snapshot twice - which is the reset this was asked for.
             strSnapshot = strSnapshotSelected();
-            // RECOMPUTED rather than trusted, as the LocalNetND path does: the
+            // RECOMPUTED rather than trusted, as the LabNet path does: the
             // port block is in the key since D-852 and the fields may have
             // moved since the version was selected.
             founding = foundingOfSandbox(form.selected());
@@ -4324,6 +4525,7 @@ public final class SandboxWindow extends JFrame {
         // named. `Loaded snapshot X` said the same thing one line earlier
         // and left the reader to join them up.
         separateRun();
+        sayFileSetup();
         milestone("Starting Sandbox"
                 + (strSnapshot == null ? "" : " with snapshot " + strSnapshot));
         // ITS OWN LINE, not a clause on the one above - operator instruction,
@@ -4336,6 +4538,7 @@ public final class SandboxWindow extends JFrame {
         // run's reason by a harness that reads it after the state arrives.
         this.strFailureLast = null;
         this.flagCancelStart = false;
+        apps.expect();
         applyControls(SandboxService.State.STARTING);
         enterState(SandboxService.State.STARTING);
         timerSettle.stop();
@@ -4465,16 +4668,9 @@ public final class SandboxWindow extends JFrame {
             startCancelled(serviceHere);
             return;
         }
-        // THE WALL CLOCK, not the sum of the component times. Between them
-        // sit the port wait, the bootstrap and the DAR upload, and a total
-        // that left those out would be a smaller number than the one the
-        // reader just sat through.
-        milestone("Sandbox started in " + Milestones.strTimeOf(
-                Duration.ofNanos(System.nanoTime() - nNanoStart)));
         enterState(SandboxService.State.RUNNING);
         footerSettles(STR_FOOTER_RUNNING);
         discoveryWarnIfUnbound();
-        rawarAnnounce();
         webRefresh();
         usersRefreshAll();
         status.setReport(serviceHere.report().withFirst(ReadyReport.KEY_DISCOVERY,
@@ -4494,6 +4690,9 @@ public final class SandboxWindow extends JFrame {
             foundingPassDone();
             return;
         }
+        // THE APP SERVERS, once the participant they call is up.
+        apps.start(appsFactsSandbox(serviceHere));
+        upExpected("Sandbox started in ");
         runAviationIfStaged(serviceHere);
     }
 
@@ -4503,6 +4702,7 @@ public final class SandboxWindow extends JFrame {
             startCancelled(service);
             return;
         }
+        upForget();
         // The message carries Canton's own log problems and the tail of its
         // output. It goes to the LOG rather than into a dialog, because it is
         // routinely twenty lines and a dialog would truncate the part that
@@ -4635,6 +4835,7 @@ public final class SandboxWindow extends JFrame {
         if (!isDisplayable())
             return;
 
+        upForget();
         milestone(strMilestone);
         // NO BLANK LINE HERE ANY MORE - it is written at the HEAD of the next
         // run instead, by `separateRun`. Two reasons, and the second is the
@@ -5036,7 +5237,7 @@ public final class SandboxWindow extends JFrame {
                 kind == MachineCheck.Kind.DAML ? found.dir() : settingsNow.dirDaml(),
                 kind == MachineCheck.Kind.DPM ? found.dir() : settingsNow.dirDpm(),
                 kind == MachineCheck.Kind.SPLICE ? found.dir() : settingsNow.dirSplice(),
-                settingsNow.nPortRawar(), settingsNow.filePqs());
+                settingsNow.filePqs());
         try {
             RaposzaSettings.store(settingsNew);
         }
@@ -5145,13 +5346,14 @@ public final class SandboxWindow extends JFrame {
 
 
     /**
-     * The node name the LocalNet audience convention is built on.
+     * The node name LabNet's audience is built on. The participants, the mint
+     * and the Audience row all take it from here, so they agree.
      *
      * ONE NAME FOR THE THREE, deliberately - `LocalNetAuth.strConfCanton`
      * gives all three roles the same target, so one token works against
      * whichever of the three Ledger APIs it is pointed at.
      */
-    private static final String STR_NODE_LOCALNET = "localnet";
+    private static final String STR_NODE_LOCALNET = "labnet";
 
     /**
      * The OAuth client the four web UIs identify as. The window registers it,
@@ -5251,6 +5453,7 @@ public final class SandboxWindow extends JFrame {
             return;
         }
 
+        upForget();
         applyControls(SandboxService.State.STOPPING);
         enterState(SandboxService.State.STOPPING);
         milestone("Stopping Sandbox");
@@ -5261,6 +5464,8 @@ public final class SandboxWindow extends JFrame {
                 // about to go, and a scribe still ingesting while the Ledger
                 // API closes under it prints a page of connection errors that
                 // read as a fault rather than as a shutdown.
+                // THE APP SERVERS FIRST: they call the participants.
+                apps.stop();
                 stopLocalNetPqs();
                 serviceHere.stop();
             }
@@ -5352,7 +5557,6 @@ public final class SandboxWindow extends JFrame {
             timerLamp.stop();
             timerUsers.stop();
             discovery.stop();
-            rawar.stop();
             paneJwt.stopService();
             dispose();
             return;
@@ -5372,7 +5576,6 @@ public final class SandboxWindow extends JFrame {
             timerLamp.stop();
             timerUsers.stop();
             discovery.stop();
-            rawar.stop();
             paneJwt.stopService();
             dispose();
         });
@@ -5393,7 +5596,6 @@ public final class SandboxWindow extends JFrame {
         timerLamp.stop();
         timerUsers.stop();
         discovery.stop();
-        rawar.stop();
         paneJwt.stopService();
         dispose();
     }
@@ -5573,10 +5775,144 @@ public final class SandboxWindow extends JFrame {
 
 
     /**
-     * THE NUMBERING LOCALNETND IS ON, or would be on at the next start.
+     * `Pack for a server...`: the setup of the Apps tab as one file, with the
+     * Splice it states, the Canton this window runs that on and the provider's
+     * jar this window starts. A stack may run meanwhile; nothing of its ledger
+     * is packed.
+     */
+    private void packRequested() {
+        Path fileHere = paneApps.fileDoc();
+        if (flagPacking || paneApps.doc() == null || fileHere == null || !apps.isFileSettled())
+            return;
+        SetupDoc docHere = paneApps.doc();
+        if (SetupDoc.STR_SPLICE_UNKNOWN.equals(docHere.strSplice())
+                && form.strVersionSelected() != null)
+            docHere.useSplice(form.strVersionSelected());
+        String strSplice = docHere.strSplice();
+        SpliceCanton.Choice choice = SpliceCanton.choose(strSplice,
+                SpliceInstallations.versionsOf(strSplice), SandboxService.lstCanton());
+        if (choice.inst() == null) {
+            warn(choice.strRefusal());
+            return;
+        }
+        SetupDescription setup;
+        try {
+            setup = paneApps.writeDoc();
+        }
+        catch (IOException | RuntimeException ex) {
+            warn(String.valueOf(ex.getMessage()));
+            return;
+        }
+        if (!isPackedWithoutDars(setup, fileHere))
+            return;
+        Path fileOut = filePackChosen(setup.strName());
+        if (fileOut == null)
+            return;
+
+        this.flagPacking = true;
+        paneSettings.packStep("Packing...");
+        milestone(AppsControl.strLineOf(fileHere));
+        milestone("Packing " + setup.strName() + " for a server");
+        CantonInstallation inst = choice.inst();
+        Thread threadPack = new Thread(() -> {
+            String strError = null;
+            try {
+                ServerPack.pack(fileHere, fileOut, inst.fileRuntime(),
+                        inst.version().toString(), JwtMintProcess.fileJarFound(), strLine -> {
+                            // EVERY FILE ON THE TERMINAL, the one under way on
+                            // the tab, and none of them in Main.
+                            LogTee.terminal("Pack: " + strLine.strip());
+                            SwingUtilities.invokeLater(() -> paneSettings.packStep(
+                                    ServerPack.strStep(strLine)));
+                        });
+            }
+            catch (IOException | RuntimeException ex) {
+                strError = String.valueOf(ex.getMessage());
+            }
+            String strErrorFinal = strError;
+            SwingUtilities.invokeLater(() -> packDone(setup.strName(), fileOut, strErrorFinal));
+        }, "sandbox-gui-pack");
+        threadPack.setDaemon(true);
+        threadPack.start();
+    }
+
+
+    /**
+     * A DAR UPLOADED BY HAND IS NOT IN THE FILE, and the server would miss it
+     * without a word.
+     *
+     * @param setup the description
+     * @param fileHere its file
+     * @return whether to go on: nothing is missing, or it is known
+     */
+    private boolean isPackedWithoutDars(SetupDescription setup, Path fileHere) {
+        Map<String, List<ServerPack.DarLive>> mapLive = new LinkedHashMap<>();
+        for (Map.Entry<String, DarsLivePane> entry : mapDarsLocal.entrySet()) {
+            mapLive.put(entry.getKey(), entry.getValue().lstDarLive());
+        }
+        List<String> lstOutside = ServerPack.lstDarOutside(setup, mapLive);
+        if (lstOutside.isEmpty())
+            return true;
+        return Modals.isConfirmed(this, "These DARs are on a participant and not in the"
+                + " description file, so the server will not have them:\n\n    "
+                + String.join("\n    ", lstOutside)
+                + "\n\nTo take one along, name it in \"dars\" of its unit in\n" + fileHere
+                + "\n\nPack without them?", "Pack for a server",
+                JOptionPane.WARNING_MESSAGE);
+    }
+
+
+    /**
+     * @param strSetup the setup's name
+     * @return the file to write, or null when none was chosen
+     */
+    private Path filePackChosen(String strSetup) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Pack for a server");
+        chooser.setSelectedFile(new java.io.File(chooser.getCurrentDirectory(),
+                ServerPack.strDirUnpacked(strSetup) + SetupBundle.STR_SUFFIX_FILE));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION)
+            return null;
+        Path fileOut = chooser.getSelectedFile().toPath().toAbsolutePath().normalize();
+        if (!fileOut.toString().endsWith(SetupBundle.STR_SUFFIX_FILE))
+            fileOut = fileOut.resolveSibling(fileOut.getFileName()
+                    + SetupBundle.STR_SUFFIX_FILE);
+        if (Files.exists(fileOut) && !Modals.isConfirmed(this, "Replace " + fileOut + "?",
+                "Pack for a server", JOptionPane.QUESTION_MESSAGE))
+            return null;
+        return fileOut;
+    }
+
+
+    /**
+     * @param strSetup the setup's name
+     * @param fileOut the file that was to be written
+     * @param strError why it was not, or null when it was
+     */
+    private void packDone(String strSetup, Path fileOut, String strError) {
+        this.flagPacking = false;
+        paneSettings.packStep(null);
+        if (strError != null) {
+            milestone("Not packed - " + LaunchText.strFirstLine(strError));
+            warn("Not packed.\n\n" + strError);
+            return;
+        }
+        milestone("Packed " + fileOut);
+        String strDir = ServerPack.strDirUnpacked(strSetup);
+        Modals.inform(this, "Packed " + fileOut
+                + "\n\nOn the server, the same operating system and processor as here:"
+                + "\n\n    tar xzf " + fileOut.getFileName()
+                + "\n\nThen follow " + strDir + "/instructions.md."
+                + "\n" + strDir + "/MANIFEST.txt names everything that was packed.",
+                "Pack for a server");
+    }
+
+
+    /**
+     * THE NUMBERING LABNET IS ON, or would be on at the next start.
      *
      * A STACK THAT IS UP KEEPS ITS OWN. A port moved on the Settings tab while
-     * LocalNetND runs changes the NEXT start; the discovery document, the
+     * LabNet runs changes the NEXT start; the discovery document, the
      * Pharma story, the founding key and a snapshot saved now all describe the
      * stack that is running, so they read the runner's numbering until it has
      * stopped. Otherwise it is the settings - `RaposzaSettings.portsLocalNet`,
@@ -5588,7 +5924,7 @@ public final class SandboxWindow extends JFrame {
      * Where each participant of the running stack keeps its ledger, for the
      * Ledger log.
      *
-     * On LocalNetND the three participants share the stack's PostgreSQL and
+     * On LabNet the three participants share the stack's PostgreSQL and
      * `LocalNetSpec` names their databases; on the Sandbox topology the ready
      * report carries the one participant's JDBC url, or nothing when it runs
      * in memory - and then there is nothing to follow.
@@ -5599,7 +5935,7 @@ public final class SandboxWindow extends JFrame {
         Map<String, PostgresCoordinates> mapOut = new LinkedHashMap<>();
         if (isLocalNet()) {
             int nPortPg = portsLocalNet().nPortPostgres();
-            for (String strRole : lstRoleHere()) {
+            for (String strRole : lstRoleLiveHere()) {
                 String strDb = LocalNetSpec.strDbParticipant(strRole);
                 if (strDb != null) {
                     mapOut.put(strRole, new PostgresCoordinates(LocalNetRunner.STR_HOST, nPortPg,
@@ -5637,7 +5973,7 @@ public final class SandboxWindow extends JFrame {
      * THE PARTICIPANTS THIS WINDOW RUNS: the list the topology question
      * produced, or the stock three for a Sandbox Simple window, which carries
      * none - `TopologyDialog.Choice` hands an empty list for every topology
-     * but LocalNetND, and an empty list cannot be numbered.
+     * but LabNet, and an empty list cannot be numbered.
      *
      * @return the participants, in index order
      */
@@ -5647,7 +5983,49 @@ public final class SandboxWindow extends JFrame {
 
 
     /**
-     * THE LOCALNETND KEY, from what is selected now and nothing that has
+     * A BLANK RESERVES AN INDEX AND IS NOT A PARTICIPANT: a description file
+     * may leave a position out, and the ones above it keep their ports.
+     *
+     * @return the participants without the blanks, in index order
+     */
+    private List<String> lstRoleLiveHere() {
+        List<String> lstOut = new ArrayList<>(lstRoleHere());
+        lstOut.removeIf(String::isBlank);
+        return lstOut;
+    }
+
+
+    /** Every participant's DARs tab reads its list again. Event thread. */
+    private void darsLiveRefresh() {
+        if (!isLocalNet()) {
+            paneDarsLive.refresh();
+            return;
+        }
+        for (DarsLivePane paneRole : mapDarsLocal.values()) {
+            paneRole.refresh();
+        }
+    }
+
+
+    /**
+     * Selects the Splice version a description states, or says in the log
+     * that it is not installed.
+     *
+     * @param doc the description this window was opened from, or read again
+     */
+    private void useSpliceOf(SetupDoc doc) {
+        if (doc == null || SetupDoc.STR_SPLICE_UNKNOWN.equals(doc.strSplice())
+                || form.selectSplice(doc.strSplice()))
+            return;
+        String strLine = "The description states Splice " + doc.strSplice()
+                + ", which is not installed here. Install it before Start; selected now: "
+                + form.strVersionSelected();
+        SwingUtilities.invokeLater(() -> milestone(strLine));
+    }
+
+
+    /**
+     * THE LABNET KEY, from what is selected now and nothing that has
      * started. Both halves are known before any stack runs, which is what
      * lets the Settings tab and the snapshot list answer at window open.
      *
@@ -5853,7 +6231,7 @@ public final class SandboxWindow extends JFrame {
     /** What the form asks for, as a snapshot would record it. */
     private Properties propsOfForm() {
         if (!isLocalNet())
-            return SnapshotRules.propsOfForm(form.selected(), form.nPortJsonApi(),
+            return SnapshotProps.propsOfForm(form.selected(), form.nPortJsonApi(),
                     form.nPortPostgres());
 
         // A-35 (b). `form.selected()` is ALWAYS null here, so the Sandbox
@@ -5879,10 +6257,10 @@ public final class SandboxWindow extends JFrame {
         // edited since the start - D-852.
         SandboxService serviceHere = service;
         if (serviceHere == null)
-            return SnapshotRules.propsOfRun(form.selected(), "", form.nPortJsonApi(),
+            return SnapshotProps.propsOfRun(form.selected(), "", form.nPortJsonApi(),
                     form.nPortPostgres());
         SandboxOptions optionsHere = serviceHere.options();
-        return SnapshotRules.propsOfRun(form.selected(), String.valueOf(optionsHere.pqs()),
+        return SnapshotProps.propsOfRun(form.selected(), String.valueOf(optionsHere.pqs()),
                 optionsHere.nPortOffset() + SandboxPorts.N_DEFAULT_JSON_API,
                 optionsHere.nPortPostgres());
     }
@@ -5996,6 +6374,122 @@ public final class SandboxWindow extends JFrame {
     }
 
 
+    /**
+     * @return the units this window runs, for a description that does not
+     *         have them: every participant but `sv` at its index, or the one
+     *         participant of a plain Sandbox
+     */
+    private List<SetupDoc.UnitSeed> lstSeedApps() {
+        List<SetupDoc.UnitSeed> lstOut = new ArrayList<>();
+        if (!isLocalNet()) {
+            lstOut.add(new SetupDoc.UnitSeed(AppsControl.STR_UNIT_SANDBOX, 1, false, List.of(),
+                    List.of()));
+            return lstOut;
+        }
+        List<String> lstRoleNow = lstRoleHere();
+        for (int idxRole = 0; idxRole < lstRoleNow.size(); idxRole++) {
+            String strRole = lstRoleNow.get(idxRole);
+            if (!LocalNetPorts.STR_ROLE_SV.equals(strRole) && !strRole.isBlank())
+                lstOut.add(new SetupDoc.UnitSeed(strRole, idxRole, false, List.of(), List.of()));
+        }
+        return lstOut;
+    }
+
+
+    /**
+     * What a LabNet that is up says of its units, for the app servers. PQS
+     * is the one scribe on app-provider - `LocalNetPqs` - so that unit alone
+     * gets a PQS database.
+     *
+     * @param runnerHere the stack that came up
+     * @return the facts
+     */
+    private AppsControl.Facts appsFactsLocalNet(LocalNetRunner runnerHere) {
+        LocalNetPorts portsHere = runnerHere.ports();
+        boolean flagPqs = form.pqs() != SandboxOptions.PqsMode.OFF;
+        String strRolePqs = LocalNetPqs.strRoleOf(portsHere);
+        Map<String, AppWiring.UnitFacts> mapUnit = new LinkedHashMap<>();
+        for (String strRole : portsHere.lstRole()) {
+            if (LocalNetPorts.STR_ROLE_SV.equals(strRole))
+                continue;
+            PostgresCoordinates pg = flagPqs && strRole.equals(strRolePqs)
+                    ? LocalNetPqs.pgOf(LocalNetRunner.STR_HOST, portsHere) : null;
+            mapUnit.put(strRole, new AppWiring.UnitFacts(LocalNetRunner.STR_HOST,
+                    portsHere.nPortLedger(strRole),
+                    AppWiring.strUrl(portsHere.nPortJson(strRole)),
+                    AppWiring.strUrl(portsHere.nPortValidator(strRole)),
+                    AppWiring.strUrl(portsHere.nPortScan()),
+                    pg == null ? null : "jdbc:postgresql://" + pg.strHost() + ":" + pg.nPort()
+                            + "/" + pg.strDatabase(),
+                    pg == null ? null : pg.strUser(), pg == null ? null : pg.strPassword()));
+        }
+        // THE WINDOW'S OWN PROVIDER, and the admin token minted as scribe's
+        // is: one name for the three roles - STR_NODE_LOCALNET.
+        AuthSettings authNow = form.auth();
+        CantonInstallation instStock = instCantonStock();
+        AppsControl.Identity identity = null;
+        if (!JwtMintProcess.isExternal() && authNow != null && authNow.mode().flagTargets()
+                && instStock != null) {
+            VersionId version = instStock.version();
+            identity = new AppsControl.Identity(JwtMintProcess.strUrlBase(), authNow.strValue(),
+                    () -> JwtMintProcess.strMintBlocking(authNow, version, STR_USER_PQS,
+                            STR_NODE_LOCALNET, TIMEOUT_MINT));
+        }
+        return new AppsControl.Facts(form.strVersionSelected(), mapUnit, runnerHere.dirRun(),
+                portsHere.nPortFirst(), RaposzaSettings.current().nPortUiFirst(), identity);
+    }
+
+
+    /**
+     * What a plain Sandbox that is up says of its one participant, for the
+     * app servers. No validator and no scan: there is no network.
+     *
+     * @param serviceHere the stack that came up
+     * @return the facts, or null when the report lacks a port or the work
+     *         directory
+     */
+    private AppsControl.Facts appsFactsSandbox(SandboxService serviceHere) {
+        ReadyReport report = serviceHere.report();
+        String strPortLedger = report.value(ReadyReport.KEY_LEDGER_API);
+        String strPortJson = report.value(ReadyReport.KEY_JSON_API);
+        String strDirWork = report.value(ReadyReport.KEY_WORK_DIR);
+        if (strPortLedger == null || strDirWork == null || strDirWork.isBlank())
+            return null;
+        int nPortLedger;
+        String strUrlJson = null;
+        try {
+            nPortLedger = Integer.parseInt(strPortLedger.trim());
+            if (strPortJson != null && !strPortJson.isBlank())
+                strUrlJson = AppWiring.strUrl(Integer.parseInt(strPortJson.trim()));
+        }
+        catch (NumberFormatException ex) {
+            return null;
+        }
+        String strJdbcPqs = report.value(ReadyReport.KEY_PQS_JDBC);
+        boolean flagPqs = strJdbcPqs != null && !strJdbcPqs.isBlank();
+        Map<String, AppWiring.UnitFacts> mapUnit = new LinkedHashMap<>();
+        mapUnit.put(AppsControl.STR_UNIT_SANDBOX, new AppWiring.UnitFacts(AppWiring.STR_HOST,
+                nPortLedger, strUrlJson, null, null, flagPqs ? strJdbcPqs : null,
+                flagPqs ? report.value(ReadyReport.KEY_PQS_USER) : null,
+                flagPqs ? report.value(ReadyReport.KEY_PQS_PASSWORD) : null));
+        RaposzaSettings settings = RaposzaSettings.current();
+        // THE WINDOW'S OWN PROVIDER, and the admin token the Users tab reads
+        // the ledger's users with.
+        AuthSettings authNow = form.auth();
+        CantonInstallation instNow = form.selected();
+        AppsControl.Identity identity = null;
+        if (!JwtMintProcess.isExternal() && authNow != null && authNow.mode().flagTargets()
+                && instNow != null) {
+            VersionId version = instNow.version();
+            identity = new AppsControl.Identity(JwtMintProcess.strUrlBase(), authNow.strValue(),
+                    () -> JwtMintProcess.strMintBlocking(authNow, version, JwtPane.STR_USER_ADMIN,
+                            StorageOverlay.STR_NODE_PARTICIPANT, DUR_USERS_MINT));
+        }
+        return new AppsControl.Facts(null, mapUnit, Path.of(strDirWork), settings.nPortFirst(),
+                settings.nPortUiFirst(), identity);
+    }
+
+
     private void warn(String strMessage) {
         Modals.warn(this, strMessage);
     }
@@ -6028,6 +6522,8 @@ public final class SandboxWindow extends JFrame {
         // WHAT A RUNNING STACK IS BUILT ON is locked on the Settings tab by
         // the same rule that locks the form - his instruction, 2026-10-04.
         paneSettings.setLocked(!controls.flagInput());
+        // AND THE DESCRIPTION OF THE APP SERVERS, by the same rule.
+        paneApps.setLocked(!controls.flagInput());
         paneSettings.setAviationEnabled(!flagAviationBusy && flagAviationOffered());
         // AND PHARMA'S, by the same rule: off while one is being built, and
         // off once the story is on a ledger - a second run would allocate
@@ -6047,6 +6543,8 @@ public final class SandboxWindow extends JFrame {
      */
     private void enterState(SandboxService.State state) {
         this.stateNow = state;
+        if (state != SandboxService.State.RUNNING)
+            this.flagFixtureRunning = false;
         cntUsersEpoch.incrementAndGet();
         setStateChip(state);
         ledgerWatch.follow(state == SandboxService.State.RUNNING ? mapLedgerDatabases() : Map.of());

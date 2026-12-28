@@ -21,7 +21,8 @@ import java.util.List;
  *
  * The name may contain spaces, so parsing anchors on the protocol token, which
  * is always "http" or "https". The fixed part is therefore either six fields
- * (DevTools3 compatible) or eight (this tool). A "-" means absent.
+ * (DevTools3 compatible) or eight (this tool). A "-" means absent. An absent
+ * colour stays absent: the application paints the mode's own.
  *
  * A line without a mode is READ_ONLY. That default is deliberate: a catalogue
  * copied from DevTools3, or shared by a colleague, must not silently grant
@@ -37,8 +38,6 @@ import java.util.List;
 public final class HostProfileStore {
 
     private static final String STR_ABSENT = "-";
-    private static final String COLOUR_READ_ONLY = "#c62828";
-    private static final String COLOUR_READ_WRITE = "#2e7d32";
 
 
     private HostProfileStore() {
@@ -117,18 +116,9 @@ public final class HostProfileStore {
 
         if (nameDisplay.isEmpty())
             nameDisplay = nameHost;
-        if (strColour == null)
-            strColour = defaultColour(mode);
 
         return new HostProfile(nameDisplay, strProtocol, nameHost, portLedger, portJson,
                 strScope, strAudience, mode, strColour);
-    }
-
-
-    public static String defaultColour(AccessMode mode) {
-        if (mode == AccessMode.READ_WRITE)
-            return COLOUR_READ_WRITE;
-        return COLOUR_READ_ONLY;
     }
 
 

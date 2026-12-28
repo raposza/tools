@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2026 bentzn -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- Author Claude/bentzn  Generated 2026-10-12T07:03:15Z  Updated 2026-10-14T08:05:00Z -->
+<!-- Author Claude/bentzn  Generated 2026-10-12T07:03:15Z  Updated 2026-12-18T14:01:00Z -->
 # Raposza Tools
 
 **New here? Start with [FIRST_INSTALL.md](FIRST_INSTALL.md)** — from a clean machine to a running Sandbox and Workbench, on Linux and Windows.
@@ -16,14 +16,15 @@ Press **Start** and you get a running ledger with real data on it. Then look ins
 ## Sandbox — a ledger, one click away
 
 * **Single participant** — a Canton participant and its PostgreSQL, started as ordinary processes.
-* **LabNet** — a complete Splice LocalNet, with `sv`, `app-provider` and `app-user`, running natively. No Docker.
+* **LabNet** — a complete Splice LocalNet, running natively. `sv`, `app-provider` and `app-user`, or the participants you name. No Docker.
+* **Your application on top** — app servers and their web pages start with the ledger, and each one restarts on its own. One description file holds the whole setup: participants, DARs, users, app servers and web pages.
 * **Data from the first start** — the Aviation fixture on a single participant, and the Pharma fixture across two organizations on LabNet.
 * **Snapshots** — every start begins from a clean, known ledger. Save the state you want and return to it whenever you like.
 * **DARs under control** — upload, remove, vet and unvet, per participant.
 * **Authentication included** — Raposza OIDC, a local OpenID Provider, so authenticated ledgers and the Splice web UIs work from the start.
 * **Many Canton versions side by side** — the 2.x and 3.x lines. DPM, SDKs and Splice releases install from the window.
 
-![A complete Splice LocalNet running without containers](docs/images/sandbox-localnetnd-running.png)
+![A complete Splice LocalNet running without containers](docs/images/sandbox-labnet-running.png)
 
 ---
 
@@ -32,6 +33,7 @@ Press **Start** and you get a running ledger with real data on it. Then look ins
 * Connects to a running Sandbox with no configuration, one tab per participant.
 * Reads the Daml-LF from the participant itself, so templates and contracts show their real field names and types. No codegen.
 * Shows a contract together with its activity.
+* Follows the ledger: **Auto reload** shows what changed, and a filter hides the templates you do not work with.
 * Also connects to a standalone ledger, read-only unless you allow writes.
 
 ![A contract and its activity](docs/images/workbench-contract-detail.png)
@@ -79,6 +81,8 @@ AS <maintenance control> QUERY Main:Defect WHERE grounded = true;
 
 * [FIRST_INSTALL.md](FIRST_INSTALL.md) — from a clean machine to a running Sandbox and Workbench, on Linux and Windows.
 * [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md) — building from source.
+* [apps/sandbox/README.md](apps/sandbox/README.md) — the Sandbox in depth, and how to run your own application on it.
+* [apps/workbench/README.md](apps/workbench/README.md) — the Workbench in depth.
 * [README_LONG_TIME.md](README_LONG_TIME.md) — architecture, tested versions and known limitations.
 * [SECURITY.md](SECURITY.md) — read this before running the Sandbox on a shared machine.
 

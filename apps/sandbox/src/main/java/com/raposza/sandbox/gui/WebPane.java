@@ -3,7 +3,6 @@
 package com.raposza.sandbox.gui;
 
 import com.raposza.labnet.LocalNetUi;
-import com.raposza.sandbox.app.RawarSites;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -14,6 +13,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -33,22 +33,24 @@ import javax.swing.table.DefaultTableModel;
  *
  * His instruction, 2026-10-02: "Move the tab 'Web UIs' to the top level.
  * Rename to 'Web'. Keep the name, the node it belongs to and the URL in the
- * table." It was a sub-tab of OIDC on LocalNetND only - `todo.md` A-40 - when
- * the only pages were Splice's. The RAWARs - `rawar.md` section 5 - are pages
- * on BOTH topologies, so the tab is now on both. The user names and passwords
- * moved to OIDC's Users tab - {@link UsersPane}.
+ * table." It was a sub-tab of OIDC on LabNet only - `todo.md` A-40 - when
+ * the only pages were Splice's. A description's web fronts are pages on BOTH
+ * topologies, and so is the tab. The user names and passwords moved to OIDC's
+ * Users tab - {@link UsersPane}.
  *
  * <h2>URLs, not ports</h2>
  *
- * LocalNetND's UIs are host-routed virtual hosts - `LocalNetUi` - and a RAWAR
- * is a mount, so a port alone reaches neither. Each row is the URL to open.
+ * LabNet's UIs are host-routed virtual hosts - `LocalNetUi` - and so are the
+ * web fronts of a description - `AppFronts` - all on one port, so a port alone
+ * reaches neither. Each row is the URL to open, and the user LabNet's login
+ * wants there: each web front has its own since 2026-12-23, the owner's word.
  *
  * <h2>Two tabs, Endpoints and Log - his instruction, 2026-10-04</h2>
  *
  * "We need a log pane on 'Web' tab as well to show all access", and then "I
  * want a 'Log' tab! What is already there should be in a tab called
- * 'Endpoints'". The Log takes a line per request from LocalNetND's UI server
- * and from the RAWAR server, worded by {@link WebAccess}. A page that polls
+ * 'Endpoints'". The Log takes a line per request from LabNet's UI server
+ * and from the web fronts, worded by {@link WebAccess}. A page that polls
  * is shown once and then hidden while it keeps polling - {@link WebRepeats},
  * behind the `Hide repeats` box. It starts unwrapped, for the reason
  * `LogPane` gives.
@@ -59,14 +61,11 @@ public final class WebPane extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    /** The node column of a page that belongs to no one node. */
+    /** The node of a page that belongs to no one node, the user of one that asks for none. */
     static final String STR_NODE_NONE = "-";
 
     /** The name of a JSON Ledger API row. */
     static final String STR_NAME_JSON = "JSON Ledger API";
-
-    /** What a RAWAR row's name is prefixed with, so it reads as one at a glance. */
-    static final String STR_PREFIX_RAWAR = "RAWAR ";
 
     /**
      * THE NAMES ARE *.localhost. Browsers answer those on the loopback address
@@ -78,22 +77,22 @@ public final class WebPane extends JPanel {
     static final String STR_HINT = "The *.localhost names are answered by the browser itself."
             + " A tool that asks the system resolver may need them in the hosts file.";
 
-    private static final String[] ARR_COLUMN = { "Name", "Node", "URL" };
+    private static final String[] ARR_COLUMN = { "Name", "Node", "User", "URL" };
 
-    /** The name column - a click reads it to tell a RAWAR. */
-    private static final int IDX_COL_NAME = 0;
+    private static final int IDX_COL_USER = 2;
 
     /** The URL column - Open and Copy read it. */
-    private static final int IDX_COL_URL = 2;
+    private static final int IDX_COL_URL = 3;
 
     /**
      * One row.
      *
      * @param strName what it is
      * @param strNode the node it belongs to
+     * @param strUser the user LabNet's login wants there
      * @param strUrl where it is
      */
-    public record Row(String strName, String strNode, String strUrl) {
+    public record Row(String strName, String strNode, String strUser, String strUrl) {
     }
 
 
@@ -143,10 +142,10 @@ public final class WebPane extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
         table.setRowHeight(GuiTheme.scale(22));
+        GuiTheme.columnLines(table);
 
-        // A CLICK ON A ROW COPIES ITS URL - his instruction, 2026-10-02, for
-        // RAWARs, and 2026-10-04 for every row: the gate on the Name column
-        // read as "it only happens with some lines".
+        // A CLICK ON A ROW COPIES ITS URL, on every row - his instruction,
+        // 2026-10-04. A click on its user copies the user.
         table.addMouseListener(new MouseAdapter() {
 
             @Override
@@ -155,14 +154,17 @@ public final class WebPane extends JPanel {
                 if (idxRow < 0)
                     return;
                 int idxModel = table.convertRowIndexToModel(idxRow);
-                copy(String.valueOf(model.getValueAt(idxModel, IDX_COL_URL)));
+                int idxCol = table.columnAtPoint(evt.getPoint());
+                String strUser = String.valueOf(model.getValueAt(idxModel, IDX_COL_USER));
+                if (idxCol >= 0 && table.convertColumnIndexToModel(idxCol) == IDX_COL_USER
+                        && !STR_NODE_NONE.equals(strUser))
+                    copy(strUser);
+                else
+                    copy(String.valueOf(model.getValueAt(idxModel, IDX_COL_URL)));
             }
         });
         btnOpen.setEnabled(false);
         btnOpen.setToolTipText("Click a row to copy its URL, and paste it into a browser");
-        // A RAWAR ADDED ON DISK is served on the next request, with nothing
-        // restarted - so the list that names them has to be able to catch up
-        // without a restart either.
         btnRefresh.addActionListener(evt -> {
             if (runRefresh != null)
                 runRefresh.run();
@@ -211,20 +213,36 @@ public final class WebPane extends JPanel {
 
 
     /**
-     * LocalNetND's pages and its participants' JSON Ledger APIs. Built without
+     * LabNet's pages and its participants' JSON Ledger APIs. Built without
      * Swing so it can be asserted.
      *
      * @param lstPage what the runner serves, in its order
+     * @param userOf a page to the user its login wants, or to null
      * @param mapJson node to its JSON Ledger API url, in display order
      * @return the rows
      */
-    static List<Row> lstRowLocalNet(List<LocalNetUi.Page> lstPage, Map<String, String> mapJson) {
+    static List<Row> lstRowLocalNet(List<LocalNetUi.Page> lstPage,
+            Function<LocalNetUi.Page, String> userOf, Map<String, String> mapJson) {
+        List<Row> lstOut = new ArrayList<>(lstRowPage(lstPage, userOf));
+        lstOut.addAll(lstRowJson(mapJson));
+        return lstOut;
+    }
+
+
+    /**
+     * @param lstPage pages, LabNet's or a description's web fronts
+     * @param userOf a page to the user its login wants, or to null
+     * @return one row each, in their order
+     */
+    static List<Row> lstRowPage(List<LocalNetUi.Page> lstPage,
+            Function<LocalNetUi.Page, String> userOf) {
         List<Row> lstOut = new ArrayList<>();
         for (LocalNetUi.Page page : lstPage) {
+            String strUser = userOf.apply(page);
             lstOut.add(new Row(page.strTitle(), page.strRole() == null ? STR_NODE_NONE
-                    : page.strRole(), page.strUrl()));
+                    : page.strRole(), strUser == null ? STR_NODE_NONE : strUser,
+                    page.strUrl()));
         }
-        lstOut.addAll(lstRowJson(mapJson));
         return lstOut;
     }
 
@@ -236,25 +254,8 @@ public final class WebPane extends JPanel {
     static List<Row> lstRowJson(Map<String, String> mapJson) {
         List<Row> lstOut = new ArrayList<>();
         for (Map.Entry<String, String> entry : mapJson.entrySet()) {
-            lstOut.add(new Row(STR_NAME_JSON, entry.getKey(), entry.getValue()));
-        }
-        return lstOut;
-    }
-
-
-    /**
-     * The RAWARs being served.
-     *
-     * @param scan what the RAWAR server serves now
-     * @param nPort its port
-     * @param strNode the node their `_ledger/` forwards to
-     * @return one row per RAWAR
-     */
-    static List<Row> lstRowRawar(RawarSites.Scan scan, int nPort, String strNode) {
-        List<Row> lstOut = new ArrayList<>();
-        for (RawarSites.Site site : scan.lstSite()) {
-            lstOut.add(new Row(STR_PREFIX_RAWAR + site.strName(), strNode,
-                    "http://127.0.0.1:" + nPort + site.strMount()));
+            lstOut.add(new Row(STR_NAME_JSON, entry.getKey(), STR_NODE_NONE,
+                    entry.getValue()));
         }
         return lstOut;
     }
@@ -283,24 +284,16 @@ public final class WebPane extends JPanel {
     public void show(List<Row> lstRow, String strState) {
         model.setRowCount(0);
         for (Row row : lstRow) {
-            model.addRow(new Object[] { row.strName(), row.strNode(), row.strUrl() });
+            model.addRow(new Object[] { row.strName(), row.strNode(), row.strUser(),
+                    row.strUrl() });
         }
         lblState.setText(strState == null || strState.isBlank() ? " " : strState);
     }
 
 
-    /**
-     * @param strName a Name cell
-     * @return whether that row is a RAWAR
-     */
-    static boolean isRawar(String strName) {
-        return strName != null && strName.startsWith(STR_PREFIX_RAWAR);
-    }
-
-
-    private void copy(String strUrl) {
+    private void copy(String strWhat) {
         Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(strUrl), null);
-        lblState.setText("copied " + strUrl);
+                .setContents(new StringSelection(strWhat), null);
+        lblState.setText("copied " + strWhat);
     }
 }

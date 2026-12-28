@@ -3,6 +3,7 @@
 package com.raposza.sandbox.gui;
 
 import com.raposza.settings.RaposzaSettings;
+import com.raposza.settings.UiSettings;
 import com.raposza.sandbox.app.DiscoveryDoc;
 import com.raposza.sandbox.app.SandboxApp;
 import com.raposza.sandbox.app.SandboxOptions;
@@ -28,14 +29,10 @@ import javax.swing.SwingUtilities;
  * component: slf4j-simple resolves `System.err` once, when its first logger is
  * created, so a tee installed later shows nothing the stack logs.
  *
- * The scaling properties are NOT set. `sun.java2d.uiScale` is read once when
- * the graphics environment initialises and cannot be changed afterwards, which
- * is why `WorkbenchApp` sets it in its first statement - but it sets it to 2
- * unconditionally, which is a 4k assumption on every machine including the
- * laptop, and is a standing defect rather than a pattern to copy. Anything
- * passed as `-Dsun.java2d.uiScale` on the command line still works, because
- * nothing here overwrites it.
- *
+ * {@link UiSettings#applyAtStart} runs next. What it sets is read when the
+ * graphics environment and the look and feel start; {@link UiRescale} is how an
+ * open window takes another scale. With nothing chosen it sets no scale, and one given on the
+ * command line stands.
  *
  * Author Claude/bentzn
  * Updated 2026-08-21T20:30:00Z
@@ -52,6 +49,7 @@ public final class SandboxGui {
      */
     public static void open(String[] arrArg) {
         LogTee.install();
+        UiSettings.ofDefaults().applyAtStart();
         // FIRST START IS READ BEFORE THE DEBUG LOG OPENS - the log creates its
         // directory under the Raposza home, R1.
         FirstStart.detect();
@@ -117,7 +115,8 @@ public final class SandboxGui {
                 return;
             }
             try {
-                SandboxWindow.open(optionsForm, choice.strTopology(), choice.lstRole());
+                SandboxWindow.open(optionsForm, choice.strTopology(), choice.lstRole(),
+                        choice.fileSetup());
             }
             catch (RuntimeException ex) {
                 Modals.error(null, Failures.strWhy(ex));

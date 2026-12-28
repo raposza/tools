@@ -461,7 +461,7 @@ final class MachineCheck {
 
     /**
      * @param facts what {@link #scan} read
-     * @param flagLocalNet whether this is the LocalNetND window
+     * @param flagLocalNet whether this is the LabNet window
      * @return the report and its buttons
      */
     static Report reportOf(Facts facts, boolean flagLocalNet) {
@@ -627,7 +627,7 @@ final class MachineCheck {
 
     /**
      * @param lstVersion Splice versions
-     * @return them, with those LocalNetND does not run marked
+     * @return them, with those LabNet does not run marked
      */
     private static String strSplice(List<String> lstVersion) {
         List<String> lstOut = new ArrayList<>();

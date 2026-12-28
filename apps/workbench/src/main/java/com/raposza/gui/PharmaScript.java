@@ -84,7 +84,7 @@ import java.util.List;
  * THE TRAINEE IS THE ORGANIZATION'S OWN, `Kestrel-Trainee` or
  * `Vinterberg-Trainee`, with a user of the same name in lower case. Both
  * participants' parties are visible from both, so one name on each would list
- * twice under one name on a LocalNetND that ran both scripts. Neither name
+ * twice under one name on a LabNet that ran both scripts. Neither name
  * starts with a role hint, so a trainee never changes which script a tab gets.
  *
  * NOTHING IS LEFT OUT FOR WANT OF A CONTRACT - his instruction, 2026-10-13:
@@ -364,7 +364,7 @@ public final class PharmaScript {
      * NO `superuser` - it holds its organization's parties and no admin
      * rights, so `LIST PARTIES`, `LIST USERS` and `GET USER` name the one user
      * that can run them. His rule, 2026-10-13: `participant_admin` is NOT
-     * `superuser`, on Single and on LocalNetND alike.
+     * `superuser`, on Single and on LabNet alike.
      *
      * @return the comment line, terminated
      */
@@ -443,7 +443,7 @@ public final class PharmaScript {
      * fixture to render.
      *
      * `Decimal` GOES AS A QUOTED STRING and `Time` as an RFC 3339 instant,
-     * measured against a LocalNetND participant -
+     * measured against a LabNet participant -
      * `private/probes/localnet/AviationLoad.java`, and `PharmaStory` submits
      * exactly these shapes.
      *

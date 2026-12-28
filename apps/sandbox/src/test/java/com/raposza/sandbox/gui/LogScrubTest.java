@@ -111,6 +111,25 @@ class LogScrubTest {
 
 
     @Test
+    void aProxyPasswordNeverLeavesTheMachine() {
+        // In two parts, for the secret scan - as the JWT above.
+        String strPw = "hunter" + "-two-2";
+        assertEquals("HTTPS_PROXY=http://[credentials]@proxy.acme.net:8080",
+                LogScrub.strScrub("HTTPS_PROXY=http://username_t:" + strPw
+                        + "@proxy.acme.net:8080", LST_WIN));
+        assertEquals("HTTP_PROXY=[credentials]@proxy.acme.net:8080",
+                LogScrub.strScrub("HTTP_PROXY=username_t:" + strPw + "@proxy.acme.net:8080",
+                        LST_WIN));
+        assertEquals("Picked up JAVA_TOOL_OPTIONS: -Dhttp.proxyHost=proxy.acme.net"
+                + " -Dhttp.proxyPort=8080 -Dhttp.proxyPassword=[secret]"
+                + " -Dhttps.proxyPassword=[secret]",
+                LogScrub.strScrub("Picked up JAVA_TOOL_OPTIONS: -Dhttp.proxyHost=proxy.acme.net"
+                        + " -Dhttp.proxyPort=8080 -Dhttp.proxyPassword=" + strPw
+                        + " -Dhttps.proxyPassword=" + strPw, LST_WIN));
+    }
+
+
+    @Test
     void nothingToScrubIsLeftExactlyAsItCame() {
         assertEquals("starting embedded PostgreSQL on port 32101",
                 LogScrub.strScrub("starting embedded PostgreSQL on port 32101", LST_WIN));

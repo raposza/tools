@@ -9,60 +9,78 @@ normally costs a chain of tool switches: the Canton console for admin state,
 PQS and SQL for history, grpcurl or curl for the Ledger API, a JWT minted
 somewhere else first, and a script for anything that submits.
 
-Raposza Workbench collapses that into two panes.
+Raposza Workbench collapses that into one window, with a tab per participant and
+two panes in each.
 
-**Explore.** One search box. Paste a contract id, update id, command id, party
-id, template name or ledger offset; the tool works out what it is and shows the
-object, its payload with field names, and the transaction that produced it.
+**Detail.** Users, parties, templates and contracts in one list. Pick a row and
+the tool shows the object, its payload with field names, and the transactions
+it took part in. The identifiers in it are links. A right click on one copies
+it whole, also where it is shown short.
 
-**Act.** Pick a contract, see its choices, fill the arguments in typed widgets,
-submit as a chosen party, and see the resulting transaction tree in the same
-window. A ledger rejection is shown with its Canton error code, because that is
-usually the answer you came for.
+**CaQL.** Raposza's statement language: allocate parties, create contracts,
+exercise choices and query with `WHERE`. Ctrl+Enter runs the statement the caret
+is in. A ledger rejection is shown with its Canton error code, because that is
+usually the answer you came for. **Skills** shows the complete reference.
 
-## Status
+## Connecting
 
-Explore works against a Canton 2.x participant over Ledger API v1, authenticated
-or not. It reads the participant's version and identity, its parties and users,
-the active contract set, single contracts and transaction trees, with field
-labels at every nesting depth. The window lists users, parties, the templates
-seen on the ledger and the contracts under them, and resolves a pasted contract
-id, transaction id or party id - selecting what it found in the navigator and in
-the contract table.
+```
+./run-workbench.sh                                       asks what to connect to
+./run-workbench.sh --discovery http://127.0.0.1:32001/   straight to a local Sandbox
+```
 
-The contract table shows template, contract id, signatories and observers for the
-contracts that were read, with cumulative multi-column sorting, a filter per
-column and a search box. Party columns show display names where the participant
-reports one and match on either the name or the party id. Every control there
-operates on what was loaded and nothing in it calls the participant; the row
-count and the read cap are stated above the rows.
+* **a local Sandbox** needs its discovery port, 32001 by default. The Sandbox
+  publishes the rest there: one tab opens per participant, with tokens taken
+  from its identity provider. With `--discovery` the Sandbox need not be open
+  yet: the window waits, and connects by itself when the stack runs and its
+  test data is on the ledger.
+* **a standalone ledger** takes a host, the ports, which Ledger API it speaks,
+  a credential, **TLS** and **Allow writes**, which is off by default.
 
-Daml-LF decoding works. On connect the tool fetches every package the
-participant hosts, decodes it and caches it, so it holds the template
-signatures, the choices on each template - including the ones a template gains
-from the interfaces it implements - and the data types behind them. The status
-bar states how many templates are KNOWN alongside how many were SEEN: seen comes
-from the contracts that were read, known from the packages, and the two are
-different claims. Packages are cached under `~/.raposza/packages/`, keyed by a
-content hash, so only the first connect pays for the fetch.
+**Connect...**, at the right of a tab, asks again.
 
-Choice CONTROLLERS are not decoded. On Canton 2.x the controller expressions are
-not present in the archive at all, so who may exercise a choice is a question
+## In a tab
+
+* **Work as** is the ledger user the tab acts as. What you see is what that user
+  may see.
+* **Short ids** shows an identifier as its head and tail.
+* **Auto reload** reads the ledger at once, and again whenever it has changed -
+  looked at every 2 seconds, for the tab in front. Without it, what is shown is
+  what was read.
+* **Back**, or the mouse's back button, returns from a link.
+* **Filter...**, below the list, hides templates by pattern, such as `Splice*`, in
+  every tab; the box to the left of it switches the filter off and on. The
+  headings say how many are hidden, and CaQL still sees everything.
+* **The status bar** says at the left which participant this is, in the
+  connection's colour, and at the right what is going on. Hovering over the left
+  shows the credential in use. A list that was cut at the read cap says so.
+
+The gear to the right of the tabs opens the UI settings. **UI scale** is
+`Automatic` or 100 to 300 %, is taken at once, and is shared with the Sandbox.
+
+## What it reads, and what it does not
+
+Canton 2.x over Ledger API v1 and Canton 3.x over Ledger API v2, authenticated
+or not. `README_LONG_TIME.md` says what was measured on which version. Two
+capabilities are declared unsupported on 3.4.4 - 3.5.12 - `UPDATE_BY_EVENT_ID`
+and `INTERFACE_FILTER` - and are refused by name rather than answered with an
+empty result, because an empty result is indistinguishable from a ledger with
+nothing on it.
+
+**Daml-LF is decoded from the participant.** On connect the tool fetches every
+package the participant hosts, decodes it and caches it, so it holds the
+template signatures, the choices on each template - including the ones a
+template gains from the interfaces it implements - and the data types behind
+them. Packages are cached under `~/.raposza/packages/`, keyed by a content hash,
+so only the first connect pays for the fetch. **Templates seen** lists the
+templates of the contracts that were read, not every template in the packages.
+
+**Choice CONTROLLERS are not decoded.** Who may exercise a choice is a question
 only the participant can answer.
 
-Submission is BUILT and runs, and it is not in the window. The execution layer
-commits a command, keeps the Canton error code on a rejection rather than the
-gRPC one, and reports an outcome as unknown when the deadline expires before
-the completion arrives. CaQL drives it headless today. What does not exist is
-the Act PANE: the choice list is not on screen, so the signatures are held and
-not shown, and there is no form to fill in or submit from.
-
-Ledger API v2 IS there: `raposza-target-3x` resolves to `Lapi2Client` and a
-Canton 3.x participant is reached the same way a 2.x one is. Two capabilities
-are declared unsupported on 3.4.4 - 3.5.12 - `UPDATE_BY_EVENT_ID` and
-`INTERFACE_FILTER` - and the methods behind those throw rather than returning
-an empty result, because an empty result is indistinguishable from a ledger
-with nothing on it.
+**There is no form for exercising a choice.** Choices are exercised with CaQL.
+Every submission is written to the audit log, `~/.raposza/audit.jsonl`, which
+never holds a payload.
 
 ## The headless CaQL runner
 
@@ -78,14 +96,15 @@ wrote, so the tool does not choose where it lands.
 
 ## Authentication
 
-A participant that requires a JWT is reached in one of three ways, chosen per
-profile:
+A local Sandbox needs none of this: its discovery document says where the tokens
+come from. A standalone ledger that requires a JWT is reached in one of three
+ways, chosen per profile:
 
 * **Nothing.** No authorization header is sent. This is the default and what a
   local sandbox wants.
-* **A pasted token.** Press the auth button, paste a JWT, connect. It lasts for
-  the session, and for that participant only - selecting another profile drops
-  it.
+* **A pasted token.** Press the **Credential** button in the Connect dialog, paste
+  a JWT, **Apply**. It is kept in memory while the Workbench runs, and written
+  nowhere unless you tick **save to this profile's settings file**.
 * **A settings file.** `~/.raposza/profiles/<profile>.properties`, named after a
   lower-case slug of the profile's display name:
 
@@ -118,10 +137,9 @@ presenting the wrong one fails in a way that reads like a key problem.
 
 The settings file holds a credential. Keep it out of any repository, and note
 that saving a token from the window sets owner-only permissions where the
-filesystem supports it. The identity in use, and its expiry, are always shown on
-the status bar.
+filesystem supports it.
 
-**Removing a credential.** The auth dialog clears either one. *Clear pasted
+**Removing a credential.** The same dialog clears either one. *Clear pasted
 token* drops the session token only. *Delete stored token* removes it from the
 settings file, after naming the file and asking: the mode reverts to `none`,
 because a file declaring `auth=token` without a token is an error rather than a
@@ -134,27 +152,5 @@ deleted.
 participant id. `readAs` and `actAs` reach contracts. They are separate rights
 and one credential rarely holds both, so sections of the window are expected to
 refuse individually and say why on the section rather than emptying the tree.
-When a participant will not list its parties, the picker is populated from the
-token's own `readAs` and `actAs` instead - the window says so when it does.
-
-## Live tests
-
-The default suite is headless. A live subset is opt-in:
-
-```
-RAPOSZA_IT_PORT=6865 ./test.sh
-```
-
-**Those tests need a participant that demands no token.** They establish their
-own fixture by shelling out to `daml`, which is given no credential, so a
-participant configured with `auth-services` refuses the setup and the run fails
-while building the fixture - which reads as a broken test rather than as the
-wrong sandbox.
-
-They do not need a fresh one. The fixture allocates its own parties per run and
-every assertion looks at one contract of the expected shape rather than at the
-size of the active contract set, so a ledger it does not own is fine.
-
-The environment variable still carries the old project name. Renaming it is a
-change to anyone's shell profile, so it is deliberate and pending, not
-forgotten.
+When a participant will not list its parties, the token's own `readAs` and
+`actAs` are used instead - the window says so when it does.

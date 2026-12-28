@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
  * and what a reading of the model cannot catch. `Int` and `Decimal` go as
  * QUOTED strings over the JSON Ledger API - measured by
  * `probes/localnet/AviationLoad.java`, which submits exactly those shapes
- * against a LocalNetND participant - and a number written bare is a
+ * against a LabNet participant - and a number written bare is a
  * submission rejected at the far end of a start.
  *
  * Author Claude/bentzn

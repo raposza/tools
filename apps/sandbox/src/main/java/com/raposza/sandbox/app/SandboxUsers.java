@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.app;
 
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -20,14 +20,13 @@ import java.util.List;
 /**
  * Who can sign in on the single-participant topology: every ledger user the
  * participant has, written to the window's own provider with the password
- * LocalNetND's users get - {@link JwtMintProcess#STR_PASSWORD}, D-818.
+ * LabNet's users get - {@link JwtMintProcess#STR_PASSWORD}, D-818.
  *
  * <h2>Why this exists</h2>
  *
- * LocalNetND's start registers its role users at the provider -
+ * LabNet's start registers its role users at the provider -
  * {@link MintRegistration} - and the single-participant start registered
- * nobody, so a RAWAR page reached the provider's login box with no name to
- * type. Measured 2026-10-02.
+ * nobody, so a page reached the provider's login box with no name to type. Measured 2026-10-02.
  *
  * <h2>The names come off the ledger</h2>
  *

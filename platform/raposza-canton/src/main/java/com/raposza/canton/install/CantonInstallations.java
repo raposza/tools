@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.canton.install;
 
+import com.raposza.runtime.install.Edition;
+import com.raposza.runtime.install.VersionId;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -92,13 +95,17 @@ public final class CantonInstallations {
 
     /**
      * What a PICKER shows: the list, less every installation without a runtime
-     * jar whose version and edition another entry HAS a jar for.
+     * jar whose version and edition another entry HAS a jar for, and less the
+     * second copy of one that can start.
      *
      * dpm keeps a component in two layouts - flat when a bundle pulls it,
      * mirrored under the registry host when `dpm add component oci://...` does
      * - so one version can be found twice. MEASURED 2026-09-23: the mirrored
      * 3.5.16 was a pull that wrote its metadata and an empty `lib/`, beside a
-     * complete flat copy, and the picker listed both - D-837.
+     * complete flat copy, and the picker listed both - D-837. And with both
+     * copies complete it said the same version twice: the owner's 3.8.1 of
+     * 2026-12-18. Of two that can start the first is kept; the runtime is the
+     * same release, and the row could not tell them apart.
      *
      * {@link #discover} is unchanged and still reports the broken one: the
      * capture sweep reads it, and a jar-less install nothing else covers is
@@ -112,10 +119,27 @@ public final class CantonInstallations {
             throw new IllegalArgumentException("a list is required");
         List<CantonInstallation> lstOut = new ArrayList<>();
         for (CantonInstallation inst : lstInstall) {
-            if (inst.hasRuntime() || !isShadowed(inst, lstInstall))
+            if (inst.hasRuntime() ? !isTwin(inst, lstOut) : !isShadowed(inst, lstInstall))
                 lstOut.add(inst);
         }
         return lstOut;
+    }
+
+
+    /**
+     * @param inst an installation with a runtime jar
+     * @param lstKept what is shown already
+     * @return whether that holds the same version, edition and source with a
+     *         jar; an SDK of the Daml Assistant beside DPM's is no twin, it
+     *         brings another toolchain
+     */
+    private static boolean isTwin(CantonInstallation inst, List<CantonInstallation> lstKept) {
+        for (CantonInstallation other : lstKept) {
+            if (other.hasRuntime() && other.version().equals(inst.version())
+                    && other.edition() == inst.edition() && other.source() == inst.source())
+                return true;
+        }
+        return false;
     }
 
 

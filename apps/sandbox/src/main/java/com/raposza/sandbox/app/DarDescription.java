@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.raposza.canton.dar.DarDescriber;
 import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.LfReaderSource;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.lf.LfReaderLoader;
 import com.raposza.spi.LfDecoder_i;
 

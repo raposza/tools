@@ -3,8 +3,8 @@
 package com.raposza.sandbox.caps;
 
 import com.raposza.canton.install.CantonLaunchTable;
-import com.raposza.canton.install.Edition;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.Edition;
+import com.raposza.runtime.install.VersionId;
 
 import org.junit.jupiter.api.Test;
 

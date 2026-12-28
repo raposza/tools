@@ -31,7 +31,7 @@ import java.util.List;
  *
  * `Int` and `Decimal` go as QUOTED strings and `Date` as `2026-03-12` -
  * `probes/localnet/AviationLoad.java` submits exactly those shapes against a
- * LocalNetND participant, and `Time` goes as an RFC 3339 instant beside them.
+ * LabNet participant, and `Time` goes as an RFC 3339 instant beside them.
  *
  * <h2>Nine steps, five templates left active</h2>
  *

@@ -25,7 +25,7 @@ import java.util.Map;
  * instruction, 2026-10-04: "The OIDC Users tab should obviously list all users
  * that can work with that server."
  *
- * The tab used to show only the users the window had registered: LocalNetND's
+ * The tab used to show only the users the window had registered: LabNet's
  * role users, or the single participant's ledger users. A user added at the
  * provider's own UI - the USDCx demo's five - could sign in and was not on it.
  * The provider's store is `users.json` beside its keys, and only the provider

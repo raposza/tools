@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.canton.install;
 
+import com.raposza.runtime.install.InstallException;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -18,8 +20,8 @@ import java.util.zip.ZipFile;
  * Configuration files the Canton jar carries, and the one that matters.
  *
  * `sandbox/sandbox.conf` IS the 3.x topology: a participant named `sandbox`, a
- * reference sequencer named `sequencer1`, a mediator named `mediator1`, all on
- * memory storage. The `sandbox` subcommand processes it before any `-c` file,
+ * sequencer named `sequencer1` - of type `reference` up to 3.7, `BFT` from
+ * 3.8.0 on - and a mediator named `mediator1`, all on memory storage. The `sandbox` subcommand processes it before any `-c` file,
  * which is why {@link com.raposza.canton.topology.StorageOverlay}
  * restates only storage and why those three node names are its constants.
  *

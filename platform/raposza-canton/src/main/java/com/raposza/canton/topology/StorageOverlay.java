@@ -18,6 +18,12 @@ import com.raposza.runtime.db.PostgresCoordinates;
  * desynchronised stack rather than a faster one, so persistence is not a
  * per-node choice.
  *
+ * THE SEQUENCER'S TYPE IS NOT RESTATED. Canton's own file says `reference` up
+ * to 3.7 and `BFT` from 3.8.0 on, where `reference` is refused: "Sequencer of
+ * type reference is no longer supported", and the node ends with exit code 3 -
+ * the owner's run of 2026-12-18 on 3.8.1. Both types keep their store at
+ * `sequencer.config.storage`, so leaving the type to Canton serves both.
+ *
  * This shape was measured, not assumed: a node started against a PostgreSQL
  * port with nothing on it, and failed at the connection rather than at the
  * parse, on 3.4.11 open source, 3.4.11 enterprise and 3.5.11.
@@ -32,12 +38,6 @@ public final class StorageOverlay {
     public static final String STR_NODE_SEQUENCER = "sequencer1";
 
     public static final String STR_NODE_MEDIATOR = "mediator1";
-
-    /**
-     * The reference sequencer, which is what the bundled config uses and what
-     * needs a driver database of its own.
-     */
-    public static final String STR_SEQUENCER_TYPE = "reference";
 
     private static final String STR_DATA_SOURCE_CLASS = PgShim.STR_CLASS_STOCK;
 
@@ -137,7 +137,6 @@ public final class StorageOverlay {
         sb.append("    ").append(STR_NODE_SEQUENCER).append(" {\n");
         appendStorage(sb, pgSequencer, 6, false, strDataSourceClass);
         sb.append("      sequencer {\n");
-        sb.append("        type = \"").append(STR_SEQUENCER_TYPE).append("\"\n");
         sb.append("        config {\n");
         appendStorage(sb, pgSequencerDriver, 10, false, strDataSourceClass);
         sb.append("        }\n");

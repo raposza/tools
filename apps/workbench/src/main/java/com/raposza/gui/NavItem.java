@@ -20,7 +20,7 @@ import com.raposza.api.model.UserInfo;
  */
 public sealed interface NavItem {
 
-    /** How wide the template column is, in characters. */
+    /** How wide the template column is at least, in characters. */
     int CNT_TEMPLATE_COL = 22;
 
     /** @return what the tree shows for this node */
@@ -135,12 +135,23 @@ public sealed interface NavItem {
 
     }
 
-    /** @param contract the contract */
-    record Ct(Contract contract) implements NavItem {
+    /**
+     * @param contract the contract
+     * @param cntCol how wide the template column is in this list, in
+     *        characters, so that every id in it starts at the same place
+     */
+    record Ct(Contract contract, int cntCol) implements NavItem {
+
+        /** @param contractNew a contract that is in no list */
+        Ct(Contract contractNew) {
+            this(contractNew, CNT_TEMPLATE_COL);
+        }
+
 
         @Override
         public String label() {
-            return pad(contract.idTemplate().shortName()) + shorten(contract.idContract());
+            return pad(contract.idTemplate().shortName(), cntCol)
+                    + shorten(contract.idContract());
         }
 
 
@@ -192,11 +203,12 @@ public sealed interface NavItem {
      * place for `Main:Pet` and `Main:AdoptionRequest`.
      *
      * @param strName the template's short name
+     * @param cntCol how wide the column is, in characters
      * @return it, padded, with a trailing gap
      */
-    static String pad(String strName) {
+    static String pad(String strName, int cntCol) {
         StringBuilder buf = new StringBuilder(strName == null ? "" : strName);
-        while (buf.length() < CNT_TEMPLATE_COL) {
+        while (buf.length() < cntCol) {
             buf.append(' ');
         }
         return buf.append("  ").toString();

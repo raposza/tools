@@ -3,13 +3,9 @@
 package com.raposza.sandbox.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.raposza.labnet.LocalNetUi;
-import com.raposza.sandbox.app.RawarSites;
 
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,37 +39,33 @@ class WebPaneTest {
     void theWebTabNamesEachPageItsNodeAndItsUrlThenTheJsonLedgerApis() {
         Map<String, String> mapJson = new LinkedHashMap<>();
         mapJson.put("app-provider", "http://127.0.0.1:30022");
-        List<WebPane.Row> lstRow = WebPane.lstRowLocalNet(LST_PAGE, mapJson);
+        List<WebPane.Row> lstRow = WebPane.lstRowLocalNet(LST_PAGE,
+                page -> "labnet", mapJson);
 
         assertEquals(5, lstRow.size());
         assertEquals(new WebPane.Row("Amulet Wallet - app-provider", "app-provider",
-                "http://wallet.localhost:31010"), lstRow.get(0));
-        assertEquals(new WebPane.Row("Amulet Scan", "sv", "http://scan.localhost:31000"),
+                "labnet", "http://wallet.localhost:31010"), lstRow.get(0));
+        assertEquals(new WebPane.Row("Amulet Scan", "sv", "labnet", "http://scan.localhost:31000"),
                 lstRow.get(2));
         assertEquals(new WebPane.Row(WebPane.STR_NAME_JSON, "app-provider",
-                "http://127.0.0.1:30022"), lstRow.get(4));
+                WebPane.STR_NODE_NONE, "http://127.0.0.1:30022"), lstRow.get(4));
     }
 
 
+    /** A standalone app belongs to no node, and its row says so. */
     @Test
-    void aRawarRowIsItsNameTheNodeItsLedgerIsAndItsMountUrl() {
-        RawarSites.Scan scan = new RawarSites.Scan(List.of(
-                new RawarSites.Site("usdcx", "/usdcx/", Path.of("/r/usdcx"), null),
-                new RawarSites.Site("hello", "/", Path.of("/r/hello"), null)), List.of());
-        List<WebPane.Row> lstRow = WebPane.lstRowRawar(scan, 31100, "sandbox");
+    void aWebFrontIsARowWithItsUnitAndItsUser() {
         assertEquals(List.of(
-                new WebPane.Row("RAWAR usdcx", "sandbox", "http://127.0.0.1:31100/usdcx/"),
-                new WebPane.Row("RAWAR hello", "sandbox", "http://127.0.0.1:31100/")), lstRow);
-    }
-
-
-    /** A click copies a RAWAR's URL and nothing else's - the control is the JSON row. */
-    @Test
-    void onlyARawarRowIsCopiedOnAClick() {
-        assertTrue(WebPane.isRawar("RAWAR hello"));
-        assertFalse(WebPane.isRawar(WebPane.STR_NAME_JSON));
-        assertFalse(WebPane.isRawar("Amulet Wallet - app-provider"));
-        assertFalse(WebPane.isRawar(null));
+                new WebPane.Row("Web front - seller", "seller", "seller",
+                        "http://seller.demo.localhost:31230"),
+                new WebPane.Row("Web front - demo-mock", WebPane.STR_NODE_NONE,
+                        WebPane.STR_NODE_NONE, "http://mock.demo.localhost:31230")),
+                WebPane.lstRowPage(List.of(
+                        new LocalNetUi.Page("http://seller.demo.localhost:31230",
+                                "Web front - seller", null, "seller"),
+                        new LocalNetUi.Page("http://mock.demo.localhost:31230",
+                                "Web front - demo-mock", null, null)),
+                        LocalNetUi.Page::strRole));
     }
 
 

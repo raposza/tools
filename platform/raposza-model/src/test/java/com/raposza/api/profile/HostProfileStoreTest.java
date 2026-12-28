@@ -72,12 +72,9 @@ class HostProfileStoreTest {
 
 
     @Test
-    void colourDefaultsFromMode() {
-        HostProfile ro = HostProfileStore.parse("A  http  h  1  2  -  -  ro  -", 1);
-        HostProfile rw = HostProfileStore.parse("B  http  h  1  2  -  -  rw  -", 1);
-
-        assertEquals(HostProfileStore.defaultColour(AccessMode.READ_ONLY), ro.strColour());
-        assertEquals(HostProfileStore.defaultColour(AccessMode.READ_WRITE), rw.strColour());
+    void anAbsentColourIsLeftToTheApplication() {
+        assertNull(HostProfileStore.parse("A  http  h  1  2  -  -  ro  -", 1).strColour());
+        assertNull(HostProfileStore.parse("B  http  h  1  2  -  -", 1).strColour());
     }
 
 

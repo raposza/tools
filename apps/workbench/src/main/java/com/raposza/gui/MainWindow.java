@@ -3,18 +3,27 @@
 package com.raposza.gui;
 
 import com.raposza.api.profile.HostProfile;
+import com.raposza.settings.UiSettings;
 
+import com.formdev.flatlaf.FlatClientProperties;
+
+import java.awt.AWTEvent;
 import java.awt.BorderLayout;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 /**
  * The Workbench window: a tab per participant, and nothing else.
@@ -35,7 +44,7 @@ import javax.swing.SwingUtilities;
  *
  * A DISCOVERY ENDPOINT IS A TOPOLOGY, so it gets a tab per LEDGER in the
  * document it serves - {@link Discovery#lstIdxLedger}. A Sandbox publishes one
- * node and opens one tab; LocalNetND publishes three and opens three. The
+ * node and opens one tab; LabNet publishes three and opens three. The
  * window does not choose among them and never did: choosing was the shape this
  * replaced.
  *
@@ -65,6 +74,11 @@ public final class MainWindow extends JFrame {
      */
     private static final int N_PAD_PAGE = 22;
 
+    private static final int N_BUTTON_BACK = nButtonBack(System.getProperty("os.name", ""));
+
+    /** How often the tab in front looks whether its ledger has moved. */
+    static final int N_MS_AUTO_RELOAD = 2000;
+
     /**
      * The catalogue, handed to every pane so the dialog's standalone form can
      * be pre-filled. It is not a combo and has not been one since the dialog: a
@@ -79,6 +93,17 @@ public final class MainWindow extends JFrame {
      * Swing for its children from a thread that may not ask.
      */
     private final transient List<ParticipantPane> lstPane = new ArrayList<>();
+
+    /** What the tabs share, so one setting holds for all of them. */
+    private final transient ViewPrefs prefs = new ViewPrefs(UiSettings.ofDefaults());
+
+    private final transient Timer timerReload =
+            new Timer(N_MS_AUTO_RELOAD, evt -> autoReload());
+
+    private final transient AWTEventListener listenerMouse = this::mouseBack;
+
+    /** The Sandbox this window waits for, or null when it waits for none. */
+    private transient SandboxWait waitSandbox;
 
     private final transient Thread threadShutdown =
             new Thread(this::closeQuietly, "workbench-shutdown");
@@ -108,7 +133,16 @@ public final class MainWindow extends JFrame {
         add(pnlPage, BorderLayout.CENTER);
 
         // NO MENU BAR. Its one item was Connect, and that is a button on each
-        // tab now - operator instruction, 2026-09-22.
+        // tab now - operator instruction, 2026-09-22. How the window looks is
+        // behind the gear, at the end of the strip.
+        tabsParticipant.putClientProperty(
+                FlatClientProperties.TABBED_PANE_TRAILING_COMPONENT, UiSettingsDialog.gear(this));
+        prefs.onChange(this::prefsChanged);
+        if (prefs.flagAutoReload())
+            timerReload.start();
+
+        Toolkit.getDefaultToolkit().addAWTEventListener(listenerMouse,
+                AWTEvent.MOUSE_EVENT_MASK);
 
         Runtime.getRuntime().addShutdownHook(threadShutdown);
         addWindowListener(new WindowAdapter() {
@@ -137,16 +171,10 @@ public final class MainWindow extends JFrame {
      */
     public void useDiscovery(Discovery doc) {
         List<Integer> lstIdx = lstIdxInTabOrder(doc);
-        if (lstIdx.isEmpty()) {
-            // THE DOCUMENT IS THE ANSWER AND IT SAYS NO. A stopped stack lists
-            // no node, and an empty strip would report that as a window with
-            // nothing in it rather than as a stack that is down.
-            clearPanes();
-            ParticipantPane paneOnly = paneNew();
-            addTab(paneOnly);
-            paneOnly.showProblem(doc.strUrl() + " reports state " + doc.strState()
-                    + " and lists no ledger to connect to.\n\nStart the stack and press"
-                    + " Connect.");
+        if (lstIdx.isEmpty() || !doc.isRunning()) {
+            // A stopped stack lists no node and a starting one has none to
+            // connect to yet.
+            waitFor(doc.strUrl(), SandboxWait.strWhyOf(doc));
             return;
         }
 
@@ -157,6 +185,39 @@ public final class MainWindow extends JFrame {
             addTab(pane);
         }
         tabsParticipant.setSelectedIndex(0);
+    }
+
+
+    /**
+     * One tab that says what is waited for, until the Sandbox is ready; then
+     * the tabs of its document.
+     *
+     * THE TAB'S CONNECT BUTTON STAYS THE USER'S. While its dialog is open, and
+     * once it has connected the tab to something else, nothing here replaces
+     * the tab.
+     *
+     * @param strUrl the discovery endpoint
+     * @param strWhy why there is nothing to connect to now
+     */
+    private void waitFor(String strUrl, String strWhy) {
+        clearPanes();
+        ParticipantPane paneOnly = paneNew();
+        addTab(paneOnly);
+        paneOnly.showProblem(strWaiting(strUrl, strWhy));
+        this.waitSandbox = new SandboxWait(strUrl, strWhy, SandboxWait.N_MS_LOOK,
+                paneOnly::isTaken, strNow -> paneOnly.showProblem(strWaiting(strUrl, strNow)),
+                doc -> {
+                    System.out.println("sandbox at " + strUrl + " is ready");
+                    useDiscovery(doc);
+                });
+        waitSandbox.start();
+    }
+
+
+    private static String strWaiting(String strUrl, String strWhy) {
+        return "Waiting for the Sandbox at " + strUrl + "\n\n" + wrap(strWhy)
+                + "\nThis window connects by itself when the Sandbox is ready.\n\n"
+                + "Connect... connects to another ledger, or at once to a Sandbox that runs.";
     }
 
 
@@ -231,7 +292,61 @@ public final class MainWindow extends JFrame {
      *         this window
      */
     private ParticipantPane paneNew() {
-        return new ParticipantPane(lstProfileAll, this::useDiscovery);
+        return new ParticipantPane(lstProfileAll, this::useDiscovery, prefs);
+    }
+
+
+    private void prefsChanged() {
+        for (ParticipantPane pane : List.copyOf(lstPane)) {
+            pane.prefsChanged();
+        }
+        if (!prefs.flagAutoReload())
+            timerReload.stop();
+        else if (!timerReload.isRunning()) {
+            // AT ONCE, whether or not the ledger has moved, and then every time
+            // the timer fires.
+            if (tabsParticipant.getSelectedComponent() instanceof ParticipantPane pane)
+                pane.reloadNow();
+            timerReload.start();
+        }
+    }
+
+
+    /** THE TAB IN FRONT ONLY, and none while nobody can see it. */
+    private void autoReload() {
+        if ((getExtendedState() & ICONIFIED) != 0)
+            return;
+        if (tabsParticipant.getSelectedComponent() instanceof ParticipantPane pane)
+            pane.autoReload();
+    }
+
+
+    /**
+     * The mouse's back button is the Back button, wherever on this window the
+     * pointer is - the owner's request of 2026-12-18.
+     */
+    private void mouseBack(AWTEvent evt) {
+        if (!(evt instanceof MouseEvent evtMouse) || evtMouse.getID() != MouseEvent.MOUSE_PRESSED
+                || evtMouse.getButton() != N_BUTTON_BACK
+                || SwingUtilities.getRoot(evtMouse.getComponent()) != this)
+            return;
+        evtMouse.consume();
+        if (tabsParticipant.getSelectedComponent() instanceof ParticipantPane pane)
+            pane.back();
+    }
+
+
+    /**
+     * MEASURED on X11, 2026-12-18: the back button is X's 8 and arrives here
+     * as 6, because X counts the wheel as four buttons and Java takes two of
+     * them out. 4 and 5 are the wheel's sideways turns there, and the back and
+     * forward buttons elsewhere.
+     *
+     * @param strOs the platform, as `os.name` says it
+     * @return the number of the mouse's back button
+     */
+    static int nButtonBack(String strOs) {
+        return strOs.toLowerCase(Locale.ROOT).startsWith("linux") ? 6 : 4;
     }
 
 
@@ -250,11 +365,19 @@ public final class MainWindow extends JFrame {
      * connection and the non-daemon threads under it.
      */
     private void clearPanes() {
+        endWait();
         for (ParticipantPane pane : lstPane) {
             pane.close();
         }
         lstPane.clear();
         tabsParticipant.removeAll();
+    }
+
+
+    private void endWait() {
+        if (waitSandbox != null)
+            waitSandbox.end();
+        this.waitSandbox = null;
     }
 
 
@@ -277,6 +400,9 @@ public final class MainWindow extends JFrame {
 
     @Override
     public void dispose() {
+        timerReload.stop();
+        endWait();
+        Toolkit.getDefaultToolkit().removeAWTEventListener(listenerMouse);
         for (ParticipantPane pane : lstPane) {
             pane.close();
         }
@@ -312,6 +438,19 @@ public final class MainWindow extends JFrame {
                 wnd.askFirst();
             else
                 wnd.useDiscovery(discovery);
+        });
+    }
+
+
+    /**
+     * @param strUrl the discovery endpoint of a Sandbox that is not ready
+     * @param strWhy why there is nothing to connect to now
+     */
+    static void openWaiting(String strUrl, String strWhy) {
+        SwingUtilities.invokeLater(() -> {
+            MainWindow wnd = new MainWindow(List.of());
+            wnd.setVisible(true);
+            wnd.waitFor(strUrl, strWhy);
         });
     }
 

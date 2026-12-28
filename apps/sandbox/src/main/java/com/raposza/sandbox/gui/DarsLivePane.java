@@ -5,6 +5,7 @@ package com.raposza.sandbox.gui;
 import com.raposza.admin.AdminChannels;
 import com.raposza.admin.AdminPackages;
 import com.raposza.admin.AdminTopology;
+import com.raposza.sandbox.app.ServerPack;
 import com.raposza.wire.DescriptorSet;
 import com.raposza.wire.ServerReflection;
 
@@ -129,6 +130,9 @@ public final class DarsLivePane extends JPanel {
      */
     private transient Set<String> setPackageIdLive = Set.of();
 
+    /** The same read's DARs, for the pack for a server. Event thread. */
+    private transient List<ServerPack.DarLive> lstDarLive = List.of();
+
     /** The admin API port of the running stack, or 0 when nothing is up. */
     private transient IntSupplier supplierPort = () -> 0;
 
@@ -140,7 +144,7 @@ public final class DarsLivePane extends JPanel {
      * instruction, 2026-10-03: "When one DAR has been uploaded, open the dialog
      * in the same dir as the previous DAR." Five Registry Utility DARs sit in
      * one directory, and the chooser went back to the store after each one.
-     * Shared by the three LocalNetND tabs, because the next DAR is in the same
+     * Shared by the three LabNet tabs, because the next DAR is in the same
      * place whichever participant it is for. Null until the first upload.
      */
     private static volatile Path dirLastUpload;
@@ -312,6 +316,7 @@ public final class DarsLivePane extends JPanel {
         model.setColumnIdentifiers(new Object[] {"DAR", STR_COL_VETTED});
         model.setRowCount(0);
         setPackageIdLive = Set.of();
+        lstDarLive = List.of();
         lblState.setText(STR_IDLE);
         // A STACK THAT HAS GONE DOWN leaves nothing to upload to - his
         // instruction, 2026-10-03: "The button Upload DAR should be disabled if
@@ -326,6 +331,15 @@ public final class DarsLivePane extends JPanel {
      */
     public Set<String> setPackageIdLive() {
         return setPackageIdLive;
+    }
+
+
+    /**
+     * @return the DARs the participant listed at its last read; empty before
+     *         one and after a stop
+     */
+    List<ServerPack.DarLive> lstDarLive() {
+        return lstDarLive;
     }
 
 
@@ -728,6 +742,13 @@ public final class DarsLivePane extends JPanel {
                 setLive.add(strPackageId);
         }
         setPackageIdLive = Set.copyOf(setLive);
+        List<ServerPack.DarLive> lstLive = new ArrayList<>();
+        for (int idxDar = 0; idxDar < lstDar.size() && idxDar < lstPackageId.size(); idxDar++) {
+            if (lstPackageId.get(idxDar) != null)
+                lstLive.add(new ServerPack.DarLive(lstPackageId.get(idxDar),
+                        lstDar.get(idxDar).get("name"), lstDar.get(idxDar).get("version")));
+        }
+        lstDarLive = List.copyOf(lstLive);
         for (int idxDar = 0; idxDar < lstDar.size(); idxDar++) {
             Map<String, String> mapDar = lstDar.get(idxDar);
             Object[] arrCell = new Object[lstColumn.size()];

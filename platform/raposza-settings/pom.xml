@@ -8,8 +8,8 @@
   The Raposza settings file as Raposza Tech reads and writes it:
   RaposzaSettings. What was left of this reactor's raposza-runtime module
   when that coordinate went to its own project on Maven Central -
-  com.raposza:raposza-runtime 0.8.0 - and its localnet package to
-  com.raposza:raposza-labnet 0.4.0, his decisions of 2026-12-13.
+  com.raposza:raposza-runtime - and its localnet package to
+  com.raposza:raposza-labnet, his decisions of 2026-12-13.
 
   The root and the file are runtime's RaposzaHome, so Tech and LabNet read
   the same file; the keys are this module's. It knows nothing about Canton
@@ -23,7 +23,7 @@
     <parent>
         <groupId>com.raposza</groupId>
         <artifactId>raposza-platform</artifactId>
-        <version>0.8.0</version>
+        <version>0.8.1</version>
     </parent>
 
     <artifactId>raposza-settings</artifactId>

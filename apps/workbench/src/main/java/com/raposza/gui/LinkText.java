@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.gui;
 
+import com.raposza.design.Tokens;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,12 +67,12 @@ public final class LinkText {
     public static final int CNT_UPDATE = 68;
 
     /**
-     * The blue an identifier is drawn in.
+     * The blue an identifier is drawn in, the accent.
      *
      * ONE colour in ONE place: the same contract id in a detail pane and in
      * the CaQL editor must not be two shades of the same idea.
      */
-    public static final String STR_COLOUR_ID = "#0d4280";
+    public static final String STR_COLOUR_ID = Tokens.str("--rz-accent");
 
     /**
      * The rules the pane's editor kit needs.

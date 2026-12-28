@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.canton.install.Edition;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.Edition;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.labnet.LocalNetPorts;
 import com.raposza.runtime.port.PortClass;
 import com.raposza.settings.RaposzaSettings;
@@ -100,7 +100,7 @@ public record SandboxProfile(int nPortFirst, int nPortPostgres, Path dirRun, int
     /**
      * THE FIRST PORT OPENS THE NODE BLOCK, so it lies in 30xxx and is capped
      * where the block would leave that thousand - {@link PortClass}. Sandbox
-     * Simple takes six of the block's ports and LocalNetND all of them; one cap
+     * Simple takes six of the block's ports and LabNet all of them; one cap
      * serves both because they share the block.
      */
     public static final int N_PORT_FIRST_MIN = PortClass.NODE.nLow();

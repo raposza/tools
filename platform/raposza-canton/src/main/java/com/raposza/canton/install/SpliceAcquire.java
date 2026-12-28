@@ -36,7 +36,7 @@ import java.util.stream.Stream;
  *
  * <h2>Two ways in, one way down - the operator's instruction of 2026-09-23</h2>
  *
- * The Sandbox topology has DAML Assistant and DPM to fetch for it; LocalNetND
+ * The Sandbox topology has DAML Assistant and DPM to fetch for it; LabNet
  * has no vendor installer at all. So this offers both a download straight
  * into `~/.splice` and an install of an archive somebody fetched by hand, and
  * both end in the same {@link #install} - the downloaded archive is simply an

@@ -85,6 +85,14 @@ public record LedgerSnapshot(List<UserInfo> lstUser, String strProblemUser,
     /** Enough to be a listing, small enough not to be an outage. */
     public static final int CNT_LIMIT_DEFAULT = 500;
 
+    /**
+     * The same while a {@link TemplateFilter} leaves something out. The cap
+     * counts what is READ, and no Ledger API can be asked for everything but
+     * one template - so with the default one the contracts the tree hides
+     * could use it up before the first that is shown.
+     */
+    public static final int CNT_LIMIT_FILTERED = 5000;
+
 
     /**
      * Reads the participant. Runs on a worker thread; it makes three or four

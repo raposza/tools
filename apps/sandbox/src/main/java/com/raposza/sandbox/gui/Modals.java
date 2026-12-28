@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
+import com.raposza.design.Tokens;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -72,9 +74,6 @@ public final class Modals {
 
     /** The gap between the question, the detail and the link. */
     private static final int N_GAP_ASK = 8;
-
-    /** The link colour on a look-and-feel that declares none. */
-    private static final int N_RGB_LINK = 0x1A6FB4;
 
     private static final Object OBJ_LOCK = new Object();
 
@@ -297,7 +296,7 @@ public final class Modals {
 
         JLabel lblExpand = new JLabel("<html><u>" + strExpand + "</u></html>");
         Color colLink = UIManager.getColor("Component.linkColor");
-        lblExpand.setForeground(colLink == null ? new Color(N_RGB_LINK) : colLink);
+        lblExpand.setForeground(colLink == null ? Tokens.COL_ACCENT : colLink);
         lblExpand.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JPanel pnlLink = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));

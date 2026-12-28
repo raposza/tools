@@ -39,13 +39,13 @@ import java.util.function.Consumer;
  *
  * `app-provider  created  Main:Aircraft  #81`. Where the templates and the
  * choices were found is said ONCE, and only when one of them was not:
- * measured on his LocalNetND 0.8.3 the templates come from
+ * measured on his LabNet 0.8.3 the templates come from
  * `participant.par_contracts.template_id`, and a line saying so on every
  * start was a line nobody needed.
  *
  * <h2>Splice's own contracts are not reported</h2>
  *
- * On LocalNetND the DSO mints rounds and the validators churn amulet state
+ * On LabNet the DSO mints rounds and the validators churn amulet state
  * every few seconds; a log that showed those would always be moving and would
  * say nothing about the application. A template whose module starts with one
  * of {@link #ARR_MODULE_QUIET} is skipped.

@@ -7,18 +7,20 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.raposza.canton.install.Edition;
-import com.raposza.canton.install.VersionId;
+import com.raposza.labnet.SnapshotRules;
+import com.raposza.labnet.Snapshots;
+import com.raposza.runtime.install.Edition;
+import com.raposza.runtime.install.VersionId;
 
 import org.junit.jupiter.api.Test;
 
 import java.util.Properties;
 
 /**
- * What a LocalNetND snapshot records, and when it may be started on.
+ * What a LabNet snapshot records, and when it may be started on.
  *
  * THE KEY IS THREE THINGS THERE, not one. A Sandbox cluster was written by one
- * Canton; a LocalNetND cluster was written by a Splice BUNDLE and a Canton JAR,
+ * Canton; a LabNet cluster was written by a Splice BUNDLE and a Canton JAR,
  * and Canton's topology state names the ports it was founded on - `Founding`'s
  * type comment, and `exploration_2026-09-21_post_close.md` C2. A restore that
  * checked only the Canton would hand a participant a store another generation
@@ -102,15 +104,15 @@ class SnapshotRulesLocalNetTest {
      * A SANDBOX SNAPSHOT DECLARES NO SPLICE BUNDLE, and a Sandbox pair agrees
      * on that row. It DOES declare the port block since D-852.
      *
-     * AND A SANDBOX AGAINST A LOCALNETND ONE ON THE SAME BLOCK DISAGREES ON
+     * AND A SANDBOX AGAINST A LABNET ONE ON THE SAME BLOCK DISAGREES ON
      * THREE: the Canton, the edition and the Splice bundle.
      */
     @Test
     void aSandboxPairIsUnaffectedByTheSpliceRow() {
-        Properties props = SnapshotRules.propsOfForm(null, 30010, 32101);
+        Properties props = SnapshotProps.propsOfForm(null, 30010, 32101);
 
         assertNull(SnapshotRules.strDisagreement(props,
-                SnapshotRules.propsOfForm(null, 30010, 32101)));
+                SnapshotProps.propsOfForm(null, 30010, 32101)));
         assertEquals(3, SnapshotRules.strDisagreement(props,
                 SnapshotRules.propsOfLocalNetForm("0.8.1", VERSION, Edition.OPEN_SOURCE,
                         30010, 32101)).strip().split("\n").length);

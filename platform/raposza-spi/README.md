@@ -13,9 +13,9 @@ about direction, not about permission.
 A target declares, per capability, one of SUPPORTED, UNSUPPORTED or
 UNMEASURED, with the version and date behind any measured claim. That is
 what lets a caller tell 'correctly refused because unsupported' from
-'supported and broken', and what stops the hand-maintained status table in
-a hand-maintained status table being rebuilt in Java. UNMEASURED never
-blocks: the gate reports rather than refuses.
+'supported and broken'. UNMEASURED never blocks: the gate reports rather than
+refuses.
 
-Adding Canton 3.6 or 4.x is a new target module plus one line in
-`META-INF/services`. It is never a change here or in `raposza-model`.
+A new Ledger API generation is a new target module plus one line in
+`META-INF/services`. It is never a change here or in `raposza-model`. A new
+Canton version of the same generation needs neither.

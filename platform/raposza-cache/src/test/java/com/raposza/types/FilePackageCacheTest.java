@@ -26,8 +26,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.Stream;
 
 /**
  * Author Claude/bentzn
@@ -229,6 +235,44 @@ class FilePackageCacheTest {
     void overlongIdIsRejected() {
         FilePackageCache cache = new FilePackageCache(dirTmp);
         assertThrows(LedgerException.class, () -> cache.archive("a".repeat(200)));
+    }
+
+
+    /**
+     * EVERY TAB AT ONCE, the same packages - observed 2026-12-18 on four
+     * participants: a write failed because another had moved its temporary
+     * file, and the tab skipped the package.
+     */
+    @Test
+    void tabsThatWriteTheSamePackageAtOnceAllSucceed() throws Exception {
+        int cntTab = 8;
+        byte[] arrArchive = new byte[64 * 1024];
+        ExecutorService pool = Executors.newFixedThreadPool(cntTab);
+        try {
+            for (int cntRound = 0; cntRound < 20; cntRound++) {
+                String idPackage = "pkg" + cntRound;
+                CyclicBarrier barrier = new CyclicBarrier(cntTab);
+                List<Future<?>> lstDone = new ArrayList<>();
+                for (int cntStarted = 0; cntStarted < cntTab; cntStarted++) {
+                    lstDone.add(pool.submit(() -> {
+                        barrier.await();
+                        new FilePackageCache(dirTmp).put(idPackage, arrArchive, sample());
+                        return null;
+                    }));
+                }
+                for (Future<?> future : lstDone) {
+                    future.get();
+                }
+                assertEquals(sample(), new FilePackageCache(dirTmp).get(idPackage).orElseThrow());
+            }
+        }
+        finally {
+            pool.shutdownNow();
+        }
+        try (Stream<Path> stmFile = Files.list(dirTmp)) {
+            assertTrue(stmFile.noneMatch(file -> file.toString().endsWith(".tmp")),
+                    "no temporary file is left");
+        }
     }
 
 

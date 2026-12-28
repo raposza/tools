@@ -6,6 +6,7 @@ import com.raposza.caql.Binding;
 import com.raposza.render.LineRenderer;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -83,6 +84,10 @@ public final class CaqlParams extends JPanel {
 
         table.setFont(GuiScale.fontMono(CaqlSyntax.CNT_FONT));
         table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        // LINES BETWEEN THREE COLUMNS OR MORE, as the Sandbox's tables have
+        // them. The spacing keeps the cells from being painted over them.
+        table.setShowVerticalLines(true);
+        table.setIntercellSpacing(new Dimension(1, table.getIntercellSpacing().height));
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getColumnModel().getColumn(0).setPreferredWidth(CNT_WIDTH_NAME);
         table.getColumnModel().getColumn(1).setPreferredWidth(CNT_WIDTH_TYPE);

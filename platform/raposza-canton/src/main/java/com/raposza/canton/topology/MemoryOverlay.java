@@ -15,8 +15,8 @@ package com.raposza.canton.topology;
  * It is the exact mirror of {@link StorageOverlay} - same four storage points,
  * same node names, same nesting - so the two can be measured against each other
  * and a difference in start-up time is a difference in STORAGE and not in the
- * shape of the file. The sequencer driver is one of the four: the reference
- * sequencer carries a database of its own under `sequencer.config`, and a
+ * shape of the file. The sequencer driver is one of the four: the sequencer
+ * carries a store of its own under `sequencer.config`, and a
  * driver left on a default while the node moved is the half-migrated stack
  * StorageOverlay refuses to produce.
  *
@@ -65,7 +65,6 @@ public final class MemoryOverlay {
         sb.append("    ").append(StorageOverlay.STR_NODE_SEQUENCER).append(" {\n");
         appendMemory(sb, 6);
         sb.append("      sequencer {\n");
-        sb.append("        type = \"").append(StorageOverlay.STR_SEQUENCER_TYPE).append("\"\n");
         sb.append("        config {\n");
         appendMemory(sb, 10);
         sb.append("        }\n");

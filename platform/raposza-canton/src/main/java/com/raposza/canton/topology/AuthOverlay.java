@@ -4,7 +4,7 @@ package com.raposza.canton.topology;
 
 import java.time.Duration;
 
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.jwt.AuthPlan;
 
 /**

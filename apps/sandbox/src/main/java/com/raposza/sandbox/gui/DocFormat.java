@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
+import com.raposza.design.Tokens;
+
 import java.awt.Color;
 import java.awt.Font;
 
@@ -66,8 +68,9 @@ final class DocFormat {
         Font font = UIManager.getFont("Label.font");
         int nPt = font == null ? 12 : font.getSize();
         String strFace = font == null ? "sans-serif" : font.getFamily();
-        String strCol = strHex(UIManager.getColor("Label.foreground"), "#1e1e1e");
-        String strMuted = strHex(UIManager.getColor("Label.disabledForeground"), "#6b7280");
+        String strCol = strHex(UIManager.getColor("Label.foreground"), Tokens.str("--rz-fg"));
+        String strMuted = strHex(UIManager.getColor("Label.disabledForeground"),
+                Tokens.str("--rz-fg-muted"));
 
         return "body { font-family: '" + strFace + "'; font-size: " + nPt + "pt;"
                 + " color: " + strCol + "; margin: " + (nPt / 2) + "px; }"

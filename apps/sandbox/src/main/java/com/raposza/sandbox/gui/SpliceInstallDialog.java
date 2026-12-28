@@ -35,7 +35,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
  *
  * A row's `Install` downloads the vendor's archive straight into `~/.splice`.
  * `Install from file...` takes an archive fetched by hand and installs that.
- * LocalNetND has no vendor installer the way the Sandbox has DAML Assistant and
+ * LabNet has no vendor installer the way the Sandbox has DAML Assistant and
  * DPM, so both are this window's own.
  *
  * <h2>THE SIZE IS SHOWN BEFORE ANYONE CLICKS - `splice_inventory.md` 2.2</h2>

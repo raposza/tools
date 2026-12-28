@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.sandbox.app.RawarServer;
-
 import java.util.Arrays;
 
 /**
@@ -11,14 +9,11 @@ import java.util.Arrays;
  * his instruction, 2026-10-04: "We need a log pane on 'Web' tab as well to
  * show all access."
  *
- * Two sources, one shape - `where  METHOD path  what answered  ok|FAILED n`:
- *
- * <ul>
- *   <li>LocalNetND's UI server writes `web.log`, a line per request -
- *   `LocalNetWeb.log`: the instant, the method, the host, the path, the kind
- *   and the status, then the time taken, two spaces between;</li>
- *   <li>the RAWAR server tells a {@link RawarServer.Access} per request.</li>
- * </ul>
+ * One shape - `where  METHOD path  what answered  ok|FAILED n`. LabNet's UI
+ * server writes `web.log` and a description's entry point `entry.log`, a line
+ * per request and both by `LocalNetWeb.log`: the instant, the method, the
+ * host, the path, the kind and the status, then the time taken, two spaces
+ * between.
  *
  * NO TIME TAKEN, as on the OIDC Access log: "15 ms is useless". The pane puts
  * the local clock in front of each line, so the instant is dropped too.
@@ -26,9 +21,6 @@ import java.util.Arrays;
  * Author Claude/bentzn
  */
 final class WebAccess {
-
-    /** What a RAWAR line names as where, since the server has no host name. */
-    static final String STR_WHERE_RAWAR = "rawar";
 
     /** Instant, method, host, path, kind, status, time - the kind may be empty. */
     private static final int CNT_FIELD_MIN = 7;
@@ -39,7 +31,7 @@ final class WebAccess {
 
 
     /**
-     * @param strRaw one line of LocalNetND's `web.log`
+     * @param strRaw one line of LabNet's `web.log`
      * @return the line for the pane, or null when it is not one
      */
     static String strLocalNet(String strRaw) {
@@ -61,16 +53,6 @@ final class WebAccess {
                 .trim();
         return strLine(arrField[2].trim(), arrField[1].trim(), arrField[3].trim(), strKind,
                 nStatus);
-    }
-
-
-    /**
-     * @param access one request the RAWAR server answered
-     * @return the line for the pane
-     */
-    static String strRawar(RawarServer.Access access) {
-        return strLine(STR_WHERE_RAWAR, access.strMethod(), access.strPath(), access.strKind(),
-                access.nStatus());
     }
 
 

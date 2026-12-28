@@ -12,7 +12,7 @@
 -- materially different view `fixture_pharma.md` asks the fixture to produce.
 --
 -- TWO ORGANIZATIONS ON TWO PARTICIPANTS. Every producer party is hosted on
--- app-provider and every supplier party on app-user, which is what LocalNetND
+-- app-provider and every supplier party on app-user, which is what LabNet
 -- presents once the Super Validator is set aside as infrastructure - his
 -- correction of 2026-09-21.
 --

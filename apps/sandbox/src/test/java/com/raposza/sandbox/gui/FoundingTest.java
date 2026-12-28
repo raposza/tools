@@ -7,8 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.raposza.canton.install.Edition;
-import com.raposza.canton.install.VersionId;
+import com.raposza.labnet.Snapshots;
+import com.raposza.runtime.install.Edition;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.labnet.LocalNetPorts;
 
 import org.junit.jupiter.api.Test;

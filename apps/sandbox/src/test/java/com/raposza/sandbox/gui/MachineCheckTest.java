@@ -9,10 +9,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.raposza.canton.install.CantonInstallation;
-import com.raposza.canton.install.Edition;
+import com.raposza.runtime.install.Edition;
 import com.raposza.canton.install.InstallSource;
 import com.raposza.canton.install.ToolchainRoots;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.labnet.SpliceInstallations;
 
 import java.io.IOException;

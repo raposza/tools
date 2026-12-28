@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.jwt.AuthPlan;
 import com.raposza.jwt.TokenShape;
 import com.raposza.jwt.TokenSpec;

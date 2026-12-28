@@ -8,11 +8,27 @@ code, from a static reading of this tree on 2026-09-25, read again on
 2026-10-05 for 0.5.0, on 2026-10-06 for 0.5.0 with Raposza OIDC 0.5.1, and on
 2026-10-14 for 0.6.0, on 2026-10-14 for 0.6.1, on 2026-10-26 for 0.6.2, and
 on 2026-10-31 for 0.6.3, on 2026-11-17 for 0.6.4, on 2026-12-05 for
-0.7.0 and on 2026-12-13 for 0.8.0.
+0.7.0, on 2026-12-13 for 0.8.0 and on 2026-12-28 for 0.8.1.
 Nothing in it was
 established by a third party, and no third party has signed anything about it.
 When an external audit exists it will be published beside this document,
 unedited.
+
+**Reviewed 2026-12-28 for 0.8.1.** The changes since 0.8.0 were read against
+the tree, and `SECURITY.md` with them; Raposza OIDC stays at 0.5.1. **ADDED:**
+the Sandbox runs application servers of the user's own, named by a description
+file - what runs in section 1, what is fetched for it in section 2, the ports
+in section 3, the files in section 4, the ledger users, clients and secrets in
+section 5, their output in section 6, and L-19; the login in front of LabNet's
+pages and of every web front, in section 3; **Pack for a server...**, in
+section 4. **CHANGED:** passwords are replaced in the debug log and on the
+terminal, section 6; a single participant leaves the sequencer's type to
+Canton's own configuration, which opens nothing. **GONE:** the window's page
+server on `127.0.0.1:31100`, L-14; `SECURITY.md` still described it and no
+longer does. **STALE and corrected:** section 9 had raposza-runtime, LabNet and
+the design package at the versions of 0.8.0. **NEW ADVISORIES** against the Spring and Tomcat versions inside the carried provider
+are added to section 9, with what each needs and whether the provider does it.
+The rest stands as reviewed for 0.8.0.
 
 **Reviewed 2026-12-13 for 0.8.0.** The changes since 0.7.0 were read against
 the tree, and `SECURITY.md` with them; Raposza OIDC stays at 0.5.1. **MOVED
@@ -190,9 +206,11 @@ below say exactly where that shows.
 Paths in this document are relative to the repository root; `apps/sandbox/...`
 and `platform/...` are Java packages under `src/main/java/com/raposza/`.
 `SandboxPostgres`, `RaposzaHome`, `PortClass`, `PortGuard`, `ManagedProcess`,
-`JvmCommand` and `ProcessSettle` are raposza-runtime's,
-<https://github.com/raposza/runtime>; every `LocalNet*` and `Splice*` class and
-`CantonImage` are LabNet's, <https://github.com/raposza/labnet>.
+`JvmCommand`, `ProcessSettle` and `AppSupervisor` are raposza-runtime's,
+<https://github.com/raposza/runtime>; every `LocalNet*` and `Splice*` class,
+`CantonImage`, `WebLogin`, `PqsInstallations`, `ScribeProcess`, `Snapshots` and
+every `Setup*` class but `SetupDoc` are LabNet's,
+<https://github.com/raposza/labnet>.
 
 
 ## 1 - What executes, and how the command line is built
@@ -215,6 +233,7 @@ What the Sandbox runs:
 | a downloaded installer: `dpm bootstrap`, `install.sh` / `install.bat`; and `dpm bootstrap` from a DPM archive the user chooses | the archive just unpacked - section 2 | `ToolchainInstall` via `InstallRunner` |
 | `splice-node` | the Splice bundle: `bin/splice-node` on Linux; on Windows, where that shell script cannot run, `lib/splice-node.jar` under `java` from the Sandbox's own runtime (`SpliceLaunch`) | `LocalNetRunner`, `SpliceCheck` |
 | `xdg-open` | `PATH`, only when `Desktop.browse` fails | `JwtPane` |
+| the application servers of a description file | the jar the file names for each, by path or by Maven coordinate - section 2 | `AppsControl`, through raposza-runtime's `AppSupervisor` |
 
 **Raposza OIDC is not built here.** `JwtMintProcess.fileJarFound()` takes the
 jar named by `-Draposza.oidc.jar` if set; otherwise the NEWEST
@@ -243,6 +262,16 @@ temporary file it deletes, gives it 10 s and then kills it, and reads
 answer (`MachineCheck.jdkOf`). It is the JVM that will run Canton, which is
 not the one running the window. The check reports what it read and refuses
 nothing.
+
+**An application server is code the description file chooses.** **Start** runs
+each jar the file names as a process of the user, once the stack is up, and
+stops it before the stack. The Sandbox checks that the file is there and
+computes no digest. The window opens the file it used last by itself, and
+**Open description...** and **Open...** take any other: whoever wrote the file
+chooses what runs - L-19. What an application is told about the stack is
+handed over as properties, and its client secret and its own secrets as
+environment variables (`AppWiring`); how `AppSupervisor` puts the properties on
+the process was NOT established by this review.
 
 **Windows.** `dpm` and `daml` are `.cmd` files there and the SDK installer is
 `install.bat`, and the JDK starts those through `cmd.exe`, which parses its
@@ -301,6 +330,7 @@ start. The Workbench downloads nothing.
 | a help page as Markdown | `https://docs.canton.network/...` | AUTOMATICALLY when a help dialog opens |
 | `daml-script` and its dependencies | resolved by `dpm build` / `daml build` | the first fixture build for a Canton version |
 | the newest Daml SDK of the Canton line a Splice release names, and DPM first where it is missing | the DPM rows above, and `dpm` itself | **Download** in the dialog a LabNet start raises when no Canton of that line is installed |
+| the DARs, jars and web roots a description file names by Maven coordinate | the repository `url` names in `~/.raposza/labnet/maven.properties`, with the `user` and `password` there, else Maven Central | **Start**, for what is not kept from an earlier one |
 
 **TLS IS THE ONLY INTEGRITY CONTROL, AND WHAT IS DOWNLOADED IS THEN EXECUTED.**
 `platform/raposza-canton/.../install/Download.java` checks the HTTP status and,
@@ -315,6 +345,10 @@ how on each platform. That is L-1.
 `SOURCE.txt` beside the bundle as provenance. Nothing reads it back and nothing
 compares it with a published value. It records what was downloaded; it does not
 check it.
+
+What LabNet's `SetupArtifacts` checks of an artefact it fetches by Maven
+coordinate was NOT established by this review. The jars among them are then
+run - section 1.
 
 **FROM FILE, NOTHING IS CHECKED AT ALL.** Where downloads are blocked the user
 fetches the archive elsewhere and picks it in a file chooser. **Install DPM
@@ -347,7 +381,6 @@ is a setting.
 | listener | default port | bound to | authentication |
 | --- | --- | --- | --- |
 | discovery document (Sandbox) | 32001 | `127.0.0.1` - `DiscoveryServer`, no setting changes it | **none**; `GET /` and `GET /dars` only, anything else 404 or 405 |
-| the window's page server, `RawarServer` | 31100, a setting | `127.0.0.1` - `InetAddress.getLoopbackAddress()`; up while the window is open, with or without a stack | **none of its own** - below |
 | Raposza OIDC, started by the Sandbox | 32002 | **`127.0.0.1`** - `JwtMintProcess.lstArgSpring()` passes `--server.address=127.0.0.1` | `/mint` **none**; admin paths `admin` / `123456` - see Raposza OIDC's own review |
 | embedded PostgreSQL | 32101 | PostgreSQL's default, `localhost`: the embedded server sets no `listen_addresses` | **trust** - `initdb -A trust`; any password is accepted |
 | Canton 3.x participant, sequencer, mediator: Ledger, Admin, JSON, public ports | 30010-30015 in the window; 6864-6869 with `--cli` | not set here, so Canton's default, which Canton documents as `127.0.0.1` | Ledger API as configured - section 5; Admin API: none configured here |
@@ -356,19 +389,24 @@ is a setting.
 | 2.x JSON API | 6864 | not set here; the JSON API's default was NOT established | `--allow-insecure-tokens` |
 | scribe health endpoint (PQS on) | the stack's highest port plus one | not set here; scribe's default was NOT established | not established |
 | LabNet: the participants of the topology - the bundle's three, or the list chosen under **Advanced**, at most 23 - each with a validator app; a sequencer and a mediator, and a second pair only when `app-provider` is in the list; scan, the SV app | 30010 upwards: ten ports a participant, up to 30239; the shared nodes 30240-30251 | not set here; the Splice bundle's configuration applies and was NOT established | HS256 over `unsafe` by default; JWKS against Raposza OIDC from the window |
-| LabNet web UIs and their reverse proxy | 31000 upwards, one port a participant, ten apart, at most 31220 | `127.0.0.1` - `LocalNetRunner.STR_HOST` | none at the proxy; the UIs sign in against the configured provider |
+| LabNet web UIs and their reverse proxy | 31000 upwards, one port a participant, ten apart, at most 31220 | `127.0.0.1` - `LocalNetRunner.STR_HOST` | LabNet's login, `WebLogin`, for every request but a CORS preflight; the UIs then sign in against the configured provider |
+| the web fronts of a description file, `AppFronts`, on both topologies | 31230, the first web port + 230; only while its applications are up | `127.0.0.1` - `AppWiring.STR_HOST` | the same login |
+| the application servers of a description file, on both topologies | one port each, numbered by LabNet's `SetupPorts` | `127.0.0.1` is handed to each as `server.address`; the application is what binds | the application's own |
 
-**The page server is a forward, not a gate.** It serves the files under
-`~/.raposza/rawars`, refusing a path that leaves a site's directory and any
-hidden file, and `_env.json`: the issuer, client id, redirect URL and audience
-a page signs in with, and no secret. Under `_ledger/` it FORWARDS the method,
-path, query, body and headers - the caller's bearer among them, never read
-here - to the stack's JSON Ledger API, and passes the answer back with the
-ledger's own headers; it adds no CORS header of its own. So it is exactly as
-authenticated as that API: anything that can reach `127.0.0.1:31100` reaches
-the ledger with the credential it brings, and with none when the stack runs
-without authentication. Each request is shown on the Web tab's Log - method,
-path without its query, and status; no header is shown or kept.
+**LabNet's login is one file for the machine**, in clear in
+`~/.raposza/labnet/login.properties`: one password, 24 random bytes written at
+the first start that finds none, and a user per web front, `login.<host>.user`,
+which the Sandbox adds at Start for a front that has none; the file readable by
+its owner only where the file system has POSIX permissions. The users keep the
+sessions of the pages apart. They are no boundary between people while they
+share the password; `login.<host>.password` gives a page its own. The log names
+the file and the users, never a password; the window shows both in clear while
+the pages are up, as it does the database's password, and neither is in the
+discovery document. A page with a user of its own sets its cookie for its own
+host, any other for the setup's domain. A sign-in sets the cookie `labnet_session`, `HttpOnly` and `SameSite=Strict`, which
+is not passed on to what a page forwards to. It is in front of the pages alone:
+the nodes' ports and the applications' own ports, all in this table or chosen by
+the description, are reached on loopback without it.
 
 **The Workbench listens on nothing.** It is a client of whatever its profile
 names.
@@ -411,6 +449,7 @@ The state root is `~/.raposza`, or `%APPDATA%\raposza` on Windows
 | path | contents | permissions |
 | --- | --- | --- |
 | `settings.properties` | ports, directories - its own, and the Daml Assistant, DPM and Splice installations when they are set - the scribe jar `file.pqs` when it is set, the external provider's URL | umask |
+| `ui.properties` | the UI scale, the Workbench's auto reload and the template names it hides | umask; temporary file then atomic move |
 | `profiles/<version>-<edition>.properties` (Sandbox) | the form, INCLUDING the HMAC shared secret, `auth.secret`, in clear | umask |
 | `profiles/<name>.properties` (Workbench) | the auth mode and, ONLY if the user ticks "save", a bearer token in clear | **`rw-------`**, set after the write |
 | `audit.jsonl` | one line per CaQL submission | **`rw-------`** at creation |
@@ -418,14 +457,25 @@ The state root is `~/.raposza`, or `%APPDATA%\raposza` on Windows
 | `sandbox/<version>/data/` | the PostgreSQL cluster; wiped at every start unless `--data-dir` is given | as PostgreSQL creates it |
 | `snapshots/` | whole copies of a stopped PostgreSQL data directory, per version and per LabNet key. One another PostgreSQL major wrote - every snapshot taken with 0.7.0 or earlier, PostgreSQL 14 - is refused on restore before anything is copied (`Snapshots.strMajorOther`) | the data files keep their mode; the directories and the meta file take the umask |
 | `fixtures/aviation`, `fixtures/pharma` | Daml project sources | umask |
-| `rawars/` | the pages the window's page server serves, put there by the user; read, never written | the user's |
 | `jwtmint/keys` | Raposza OIDC's key set, private members included, and its users and clients - among them scribe's client and its secret, registered by the window again at each start and never removed - section 5 | written by that service; see its review |
 | `raposza-oidc/raposza-oidc-app.jar` | the carried provider, unpacked | umask; `.part` then move |
 | `oidc-access/<port>/access.log` | the provider's access log, one line per request WITH ITS QUERY - so a mint for an HMAC participant leaves that participant's secret here. In `java.io.tmpdir` until 2026-10-05 | **`rwx------`** on both directories where the file system has POSIX permissions; the file takes the umask |
 | `packages/` | cached Daml-LF packages | umask; temporary file then atomic move |
 | `localnet/pgshim/` (Windows) | the data source classes put first on LabNet's classpaths - section 1 | umask; rewritten before each start |
 | `install/` | the DPM archive the window downloads and the trees it and a chosen archive are unpacked into; nothing removes them | umask |
-| `logs/sandbox-<UTC stamp>-<pid>.log` | the debug log, one per window - section 6; this machine's identifiers are replaced in it and no credential is; the newest ten are kept and older ones deleted when a window opens | umask, the directory too |
+| `setups/` | the window's own description files, and per topology the path of the one used last. A file opened from elsewhere is written where it is | umask; the description through a `.part` file, then a move |
+| `labnet/login.properties` | LabNet's login, the password and the users in clear - section 3 | owner only where the file system has POSIX permissions |
+| `labnet/maven.properties`, `labnet/secrets/<setup>.properties` | written by the user and read by the Sandbox: the login of a Maven repository, and the values of the secrets an application names, in clear | the user's own |
+| `apps/<name>/` and `entry.log` in the run directory | each application server's working directory; one line per request to a web front | umask |
+| `logs/sandbox-<UTC stamp>-<pid>.log` | the debug log, one per window - section 6; this machine's identifiers and what is shaped or named as a password are replaced in it; the newest ten are kept and older ones deleted when a window opens | umask, the directory too |
+
+**Pack for a server...** writes `labnet-<setup>.tar.gz` where the user says, with
+the umask: the files the description names, and this machine's Splice, Canton,
+OpenID Provider jar, Java and Sandbox jar. LabNet puts no secret in it, and
+neither the ledger nor `labnet/login.properties`; `SECRETS.txt` names the
+references only. A value written into `settings` of an application, or into a
+file below a web root, goes along as it is. `MANIFEST.txt` names this machine's
+paths the files came from.
 
 The embedded PostgreSQL's binaries are unpacked into `java.io.tmpdir`, or,
 when that fails, into `raposza-tmp` beside the Sandbox jar (`SandboxPostgres`).
@@ -476,6 +526,18 @@ bundle's environment files; a participant added under **Advanced** gets
 and the Sandbox assigns the SV's list of expected onboardings again, one
 secret per participant of the topology other than the SV (`LocalNetStager`).
 It is a test value like every other credential here.
+
+**The application servers' users and clients.** With the window's own provider,
+a start creates the ledger users the description file states and one named as
+each application, which acts for the party of the application's `user`
+(`AppsControl`). Each application is a confidential client of the provider under
+its own name, with a random secret made for the start and its web front's
+addresses as redirect addresses (`MintRegistration.strRegisterApp`); a provider
+that checks no clients is left as it is. The secret goes to the application as
+the environment variable `RAPOSZA_UNIT_OIDC_CLIENT_SECRET`, and PQS's user and
+password, where PQS runs, among its properties. The ledger users stay on the
+participant and in every snapshot taken after them; the clients stay in the
+provider's store.
 
 **The Ledger API's authentication.**
 
@@ -544,6 +606,9 @@ OIDC's command line, which carries its admin password, is not logged.
 * The web UI table and the OIDC tab's Users table show the password `123456`;
   Users reads the provider's own `users.json`, passwords included, every 3 s
   (`ProviderUsers`).
+* Everything an application server prints goes to the Apps tab as it came, and
+  as `App <name>: <line>` to the terminal and the debug log, where the
+  replacement below is applied. What it prints is the application's own.
 * The OIDC tab's Access log shows each request to the provider with only `sub`
   and `client_id` from its query and no Authorization header; the file behind
   it keeps the whole query - section 4.
@@ -552,9 +617,10 @@ OIDC's command line, which carries its admin password, is not logged.
 writes `logs/sandbox-<UTC stamp>-<pid>.log` under the state root (`DebugLog`,
 `LogTee`, `LogPane.useDebugLog`). It receives every line the console and every
 log pane receive, untrimmed, so everything this section says reaches a log
-reaches that file too: LabNet's database password, its HS256 secret and
-its token with no expiry, the identity provider's admin user and password as
-its log pane states them at start, and every command line as logged. Its
+reaches that file too, less what the replacement below takes out: LabNet's
+test credentials and the identity provider's admin user and password, where a
+line states them in a sentence and not as `name=value`, and every command
+line as logged. Its
 header adds the Sandbox's command line, the JVM's arguments, the settings file
 and the environment variables `JAVA_HOME`, `JAVA_TOOL_OPTIONS`,
 `_JAVA_OPTIONS`, `DPM_HOME`, `DAML_HOME`, `APPDATA`, `LOCALAPPDATA`, `TMP`,
@@ -569,16 +635,33 @@ The entry's own line stays, and a trace under WARN or ERROR stays. It is a
 filter on what a pane shows and it redacts nothing; the processes' own log
 files in the run directory keep every line.
 
-**ONE CLASS OF CONTENT IS REPLACED, AND IT IS NOT THE CREDENTIALS**
-(`LogScrub`). The account name, the home directory, the computer name and the
+**TWO CLASSES OF CONTENT ARE REPLACED: IDENTITY AND PASSWORDS** (`LogScrub`,
+`LogSecrets`). The account name, the home directory, the computer name and the
 Windows domain become `[username]`, `[home]`, `[host]` and `[domain]`, and a
-JWT or other bearer credential becomes `[token]`. It applies to the file and
-to the terminal both: `LogTee` scrubs each line before it is written, which is
-also why console output is now whole lines. Everything else goes in as it is -
-a proxy URL or a JVM option carrying a password verbatim, and every credential
-named above that is not a bearer token. The header line `scrubbed` says so in
-the file itself. The replacement is of identity, not of secrets, and it is not
-a control this document claims anything further for.
+JWT or other bearer credential becomes `[token]`. The user and password in
+front of a host, with or without a scheme, become `[credentials]`; the value
+of a JVM option, a property or a JSON member whose name ends in password,
+passwd, passphrase, pwd, secret, token or an API, access, secret or private
+key becomes `[secret]`. The passwords in this machine's own proxy variables
+and JVM options, where they are six characters or longer, are also looked for
+by their value, so one that Canton or Splice repeats in a sentence goes too.
+
+It applies to the file and to the terminal both: `LogTee` scrubs each line
+before it is written, which is also why console output is whole lines. The
+header takes the JVM's arguments, the Sandbox's own and the proxy variables
+one by one, so a password with a blank or a slash in it goes whole. The
+header line `scrubbed` names every marker in the file itself. A log pane
+shows its lines as they came; its **Copy** button leaves out the login of a
+URL and the passwords of JVM options and keeps the test credentials, which a
+developer copies to call the stack.
+
+**WHAT IT IS NOT.** It works by shape, name and this machine's own values. A
+secret another program prints in prose, under a name that does not say what
+it is, stays. `--cli` writes to the terminal directly and replaces nothing.
+The processes' own files in the run directory are theirs and are not touched.
+Until 0.8.0 no password was replaced at all: a proxy URL and a JVM option
+stood in the header verbatim, and each JVM the window started repeated the
+second as `Picked up JAVA_TOOL_OPTIONS`.
 
 **On the process list.** A command-line argument is readable by any account
 that can list processes: scribe's token, client secret and database password,
@@ -654,10 +737,10 @@ in `platform/pom.xml`:
 | SLF4J | 2.0.16 | logging |
 | JUnit Jupiter | 5.11.3 | tests only |
 | `com.raposza.oidc:raposza-oidc-core`, `raposza-oidc-server` (app) | 0.5.1 | tokens; the provider the Sandbox carries |
-| `com.raposza:raposza-runtime` | 0.8.0 | process supervision, the embedded PostgreSQL, the port classes, the settings root |
-| `com.raposza:raposza-labnet` | 0.4.0 | the LabNet topology; `raposza-canton` and the Sandbox. The Workbench carries it through `raposza-canton`, as it carried the same classes in 0.7.0 |
-| `com.raposza.design:raposza-design` | 0.4.0 | tokens, the Inter and Hack fonts, the logo |
-| `com.raposza.design:raposza-design-maven-plugin` | 0.4.0 | BUILD TIME only: renders the application icons from SVG. Its SVG library stays in the plugin's classpath and reaches no application jar |
+| `com.raposza:raposza-runtime` | 0.10.0 | process and application supervision, the embedded PostgreSQL, the port classes, the settings root |
+| `com.raposza:raposza-labnet` | 0.5.2 | the LabNet topology, its login, the description file, the pack for a server, snapshots and PQS; `raposza-canton` and the Sandbox. The Workbench carries it through `raposza-canton` |
+| `com.raposza.design:raposza-design` | 0.6.1 | tokens, the Inter and Hack fonts, the logo |
+| `com.raposza.design:raposza-design-maven-plugin` | 0.6.1 | BUILD TIME only: renders the application icons from SVG. Its SVG library stays in the plugin's classpath and reaches no application jar |
 
 **The launcher jars are shaded** (`-Papp`): each one carries its dependencies,
 and the Sandbox's also carries the whole Raposza OIDC server jar as a resource.
@@ -672,7 +755,8 @@ of its bytes and checked against OSV.dev's advisories and this project's own
 record of them. A version above that is raised over what a library brings
 says which advisory in `platform/pom.xml`.
 
-**What is carried, and why - read 2026-10-26 for 0.6.2.** Where a version
+**What is carried, and why - read 2026-10-26 for 0.6.2, and 2026-12-28 for
+0.8.1 where a paragraph says so.** Where a version
 with a known advisory stays, it stays on a recorded decision, and every one
 that reaches this repository's build is below. Each says what the advisory
 needs and whether this code gives it that. The sorting is read from each
@@ -708,7 +792,7 @@ Netty jars:
 | a plain trust manager wrapped by Netty - GHSA-c653-97m9-rcg9 | a plain `X509TrustManager` handed to Netty | **NOT ESTABLISHED.** No profile hands Netty a trust manager of its own; whether gRPC's default path wraps one was not read |
 
 **2. Spring Framework 6.2.19 - inside the Raposza OIDC jar the Sandbox
-carries.** Two advisories. CVE-2026-47884, server-side request forgery and
+carries.** The first two advisories. CVE-2026-47884, server-side request forgery and
 remote code execution through `XsltView`, needs that view rendering behind a
 `/**` mapping under an implicitly derived view name. CVE-2026-47890, stream
 corruption, needs view fragments sent over Server-Sent Events with data an
@@ -723,6 +807,21 @@ provider, whose registered resolvers were not read. The fixed 6.2 release,
 is Spring Framework 7.0.9, which is Spring Boot 4. Nothing in this
 repository's own code uses Spring.
 
+**Five more, read 2026-12-28 for 0.8.1** against the source of Raposza OIDC at
+its tag `v0.5.1`:
+
+| advisory | what it needs | in the provider |
+| --- | --- | --- |
+| CVE-2026-59281, Spring Framework: cross-site scripting | an `Errors` object with HTML escaping on, rendered into a page | no `EscapedErrors`, no `BindingResult` and no field errors in its source |
+| CVE-2026-59282, Spring Framework: denial of service in data binding | property paths a caller supplies, bound onto an object with a list that grows on demand | its handlers take single parameters, maps and JSON bodies; no data binder and no model attribute |
+| CVE-2026-59313, Spring MVC: stream corruption | Server-Sent Events from the functional web framework | neither |
+| CVE-2026-47889, Spring Framework: a cookie without `SameSite` | WebFlux on Jetty | neither is among its dependencies; it runs Spring MVC on Tomcat |
+| CVE-2026-59414, Spring Boot 3.5.16: a security rule that does not match | the request matchers `EndpointRequest` or `PathRequest` | neither, and neither Spring Security nor Actuator is among its dependencies |
+
+Open-source fixes exist in Spring Framework 7 and Spring Boot 4 only; 3.5.16 is
+the last open-source release of its line. What the provider's dependencies
+register by themselves was not read.
+
 **3. Logback 1.5.34, Log4j API 2.24.3 and Tomcat 10.1.55 - in the dependency
 list, not in what ships.** The Sandbox declares the provider's jar `provided`,
 so Maven lists that jar's graph at the versions Spring Boot 3.5.16 manages.
@@ -733,6 +832,16 @@ tomcat-embed-core 10.1.60, each at or above its fix: CVE-2026-13006 in
 Logback 1.5.37, CVE-2026-49844 in Log4j API 2.25.5, CVE-2026-65905,
 CVE-2026-65182 and CVE-2026-68525 in Tomcat 10.1.58. Raising the versions in
 this tree would change the list and no byte the Sandbox ships.
+
+**The carried Tomcat 10.1.60 is itself below later fixes - read 2026-12-28 for
+0.8.1.** CVE-2026-118028, fixed in 10.1.62, needs a `RewriteValve` with a rule
+flagged `[F]`, `[G]` or `[R]`; the provider's source configures no valve.
+Tomcat's own list names further fixes in 10.1.61 to 10.1.63, most of them in
+HTTP/2, AJP, clustering, WebDAV and realms, none of which the provider's source
+or its `application.yml` turns on. Two of low severity are in plain HTTP/1.1
+handling, a bare line feed accepted in a request (CVE-2026-136767) and memory
+leaked on an upgrade (CVE-2026-118233), and were not analysed further. The
+provider is bound to `127.0.0.1` - section 3.
 
 **4. Build time only - what maven-site-plugin 3.22.0 brings: commons-beanutils
 1.9.4, Jetty 9.4.58 and jsoup 1.23.2.** The poms state the site plugin's
@@ -779,7 +888,8 @@ holds `contents: write` and the run's own token, nothing else. It names
 `actions/checkout` and `actions/setup-java` by commit, not by tag, so a tag
 moved by their owners does not move what runs; and it runs Maven 3.9.16
 downloaded from `archive.apache.org`, checked against Apache's SHA-512 before
-use - a mismatch stops the release.
+use - a mismatch stops the release. It resolves dependencies from Maven Central
+alone.
 
 **No artefact of it is deployed to a Maven repository, and nothing is signed**
 - there is no release profile and no signing plugin in any pom, the tag is
@@ -791,8 +901,8 @@ builds from source, which is what `BUILD_AND_INSTALL.md` describes.
 
 What a consumer can check is therefore the source and the build's own inputs:
 every dependency is resolved by Maven with the repository's checksums, and the
-Raposza dependencies and the build plugin are published under `com.raposza` with their own
-signatures.
+Raposza dependencies and the build plugin are published on Maven Central under
+`com.raposza` with their own signatures.
 
 
 ## 11 - Known limitations
@@ -839,10 +949,9 @@ owed.
   `${java.io.tmpdir}/localnet-probe`.
 * **L-13 An external provider's metadata is trusted as returned**: its
   `issuer` is not compared with the URL it was fetched from.
-* **L-14 The window's page server forwards to the JSON Ledger API for
-  anything that reaches it** on `127.0.0.1:31100`, with the caller's own
-  credential - section 3. With the stack unauthenticated, that is an
-  unauthenticated ledger on a second port.
+* **L-14 is closed since 0.8.1.** The window's page server on
+  `127.0.0.1:31100`, which forwarded to the JSON Ledger API, is gone. A page
+  reaches the ledger through an application server of its own.
 * **L-15 The Daml-LF reader is loaded from an installed Canton's jar**, the
   newest open-source 3.5.1 or later on the machine, into both applications,
   without a digest check - section 1.
@@ -857,8 +966,14 @@ owed.
 * **L-18 The debug log gathers every log line into one file meant to be
   sent** - the test credentials, LabNet's token with no expiry, the
   settings file and the proxy and JVM environment variables, written with the
-  umask's permissions - section 6. This machine's identifiers are replaced in
-  it; its credentials are not. Read it before sending it.
+  umask's permissions - section 6. This machine's identifiers and what is
+  shaped or named as a password are replaced in it; a secret another program
+  states in a sentence of its own is not recognised. Read it before sending
+  it. Files written by 0.8.0 and earlier hold proxy passwords in clear.
+* **L-19 A description file chooses code that runs as you.** The jars it names
+  are started at **Start** without a digest check, and those it names by Maven
+  coordinate are fetched first, from the repository `maven.properties` names -
+  sections 1 and 2. Read a file somebody else wrote before you start it.
 
 
 ## 12 - The trust boundary, stated plainly
@@ -868,8 +983,7 @@ owed.
 * The user who runs the Sandbox, and every other process and account on the
   same machine. Loopback is the only boundary the Sandbox draws, and a local
   account crosses it: the discovery document, the identity provider, the
-  database under trust authentication, the Canton APIs and the page server in
-  front of the JSON Ledger API are all open to it.
+  database under trust authentication and the Canton APIs are all open to it.
 * Anyone who can write the state root, the local Maven repository or the
   toolchain directories. They choose what runs - in the processes the Sandbox
   starts and, through the Daml-LF reader, inside both applications.
@@ -879,7 +993,7 @@ owed.
 **OUTSIDE the boundary - what the controls in this tree actually stop.**
 
 * A machine on the same network reaching the Sandbox's identity provider, its
-  discovery document, its page server, its database or a Canton 3.x node -
+  discovery document, its database or a Canton 3.x node -
   each is on loopback,
   by this code or by Canton's and PostgreSQL's own defaults.
 * A token or secret reaching the logs through scribe's command line - section 6.
@@ -907,10 +1021,13 @@ not point it at a credential you would mind publishing.
   were not read.
 * **No scanner output exists** - no static analysis, no secret scan of the
   build output.
-* **raposza-runtime 0.8.0 and LabNet 0.4.0 were not read again for 0.8.0.**
-  What this document says of their classes was read for 0.7.0, when they were
-  part of this tree; LabNet 0.4.0 has changed since. Their own repositories
-  carry their own reviews.
+* **raposza-runtime 0.10.0 and LabNet 0.5.2 were not read for 0.8.1.**
+  What this document says of the classes that were part of this tree was read
+  for 0.7.0, and both have changed since. Of what came later - LabNet's login,
+  its description file, its pack and its fetching of artefacts, and
+  raposza-runtime's `AppSupervisor` - it says what this tree calls and is
+  handed, not what they do inside. Their own repositories carry their own
+  reviews.
 * **No third party** has reviewed any of it.
 
 
@@ -926,10 +1043,9 @@ this section is a reading of the tree, not the result of a trial.
   `SPDX-License-Identifier` line in the source files. There is no contributor
   licence agreement and no other agreement; nothing in the licence or in the
   tree constrains a fork.
-* **Building without the supplier.** Every dependency and every plugin
-  resolves from Maven Central, the four Raposza artefacts this tree consumes
-  included - Raposza OIDC, the Raposza design package, raposza-runtime and
-  LabNet. A repository
+* **Building without the supplier.** Every plugin and every dependency resolves
+  from Maven Central, Raposza OIDC, raposza-runtime, LabNet and the Raposza
+  design package included. A repository
   declared in a POM fails the build at `validate`: the enforcer rule
   `requireNoRepositories` runs in every module. Nothing in this tree calls an
   address of the supplier's at run time.

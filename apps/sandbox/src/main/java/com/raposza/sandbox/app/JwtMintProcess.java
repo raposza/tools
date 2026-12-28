@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.app;
 
-import com.raposza.canton.install.VersionId;
-import com.raposza.canton.pqs.PqsOAuth;
+import com.raposza.runtime.install.VersionId;
+import com.raposza.labnet.pqs.PqsOAuth;
 
 import java.io.BufferedReader;
 import java.io.IOException;

@@ -456,6 +456,12 @@ public final class SandboxForm extends JPanel {
             // comparison is the one that reads as it means here.
             if (startable == null || inst.version().compareTo(startable.version()) > 0)
                 startable = inst;
+            // ONE ROW STANDS FOR EVERY COPY of a release, and an install in
+            // between can change which copy that is.
+            if (selected != null && inst.version().equals(selected.version())
+                    && inst.edition() == selected.edition()
+                    && inst.source() == selected.source())
+                selected = inst;
             if (options != null && options.version() != null
                     && inst.version().equals(options.version()))
                 selected = inst;
@@ -555,6 +561,18 @@ public final class SandboxForm extends JPanel {
     public String strVersionSelected() {
         Object objSelected = cmbCanton.getSelectedItem();
         return objSelected instanceof String ? (String) objSelected : null;
+    }
+
+
+    /**
+     * @param strVersion a Splice version
+     * @return whether the box lists it, and then it is the one selected
+     */
+    public boolean selectSplice(String strVersion) {
+        if (!lstSplice().contains(strVersion))
+            return false;
+        cmbCanton.setSelectedItem(strVersion);
+        return true;
     }
 
 
@@ -748,7 +766,7 @@ public final class SandboxForm extends JPanel {
      * WHAT THE PQS ROW SAYS, on its own.
      *
      * NOT through {@link #toOptions}. That method resolves the Canton combo
-     * with {@link #selected()}, and on the LocalNetND topology that combo
+     * with {@link #selected()}, and on the LabNet topology that combo
      * holds SPLICE versions - so it returns null and `toOptions` throws "no
      * startable Canton is installed". A caller that wants one row should not
      * have to build a whole `SandboxOptions` to read it.

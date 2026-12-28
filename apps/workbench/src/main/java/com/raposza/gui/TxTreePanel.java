@@ -3,6 +3,7 @@
 package com.raposza.gui;
 
 import com.raposza.api.model.TxTree;
+import com.raposza.design.Tokens;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -10,6 +11,7 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.ActionListener;
+import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -47,7 +49,7 @@ public final class TxTreePanel extends JPanel {
     /** How deep the tree opens by itself. Events, not every field. */
     private static final int CNT_DEPTH_OPEN = 2;
 
-    private static final Color COLOUR_FOUND = new Color(0x1b5e20);
+    private static final Color COLOUR_FOUND = Tokens.COL_OK;
 
     private final DefaultMutableTreeNode nodeRoot = new DefaultMutableTreeNode("tx");
     private final DefaultTreeModel model = new DefaultTreeModel(nodeRoot);
@@ -98,6 +100,14 @@ public final class TxTreePanel extends JPanel {
         setBorder(GuiScale.border(4, 4, 4, 8));
         add(pnlBar, BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
+    }
+
+
+    /**
+     * @param sinkCopied told the identifier a right click in the detail copied
+     */
+    void onCopied(Consumer<String> sinkCopied) {
+        IdCopy.install(areaDetail, () -> strDetailRaw, () -> flagShortIds, sinkCopied);
     }
 
 

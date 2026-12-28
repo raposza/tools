@@ -15,7 +15,7 @@ import java.time.Duration;
  *
  * <h2>Why this route and not the admin API or daml-script</h2>
  *
- * MEASURED 2026-09-22, `probes/pharma`, against LocalNetND on a 0.8.1 bundle
+ * MEASURED 2026-09-22, `probes/pharma`, against LabNet on a 0.8.1 bundle
  * and canton-open-source 3.5.13: a DAR is accepted by both organizational
  * participants in a second each, a party allocated on one is usable from the
  * other within a second, and a propose/accept commits across them. Nothing else
@@ -61,6 +61,14 @@ public final class PharmaLedger {
     private static final int N_SECONDS_CALL = 120;
 
     private static final long N_MS_RETRY = 2000L;
+
+    /** A contract this participant does not hold, or not yet. */
+    private static final String STR_CODE_NOT_FOUND = "CONTRACT_NOT_FOUND";
+
+    /** How long a contract made on the other participant may take to arrive. */
+    private static final long N_MS_ARRIVE = 30_000L;
+
+    private static final long N_MS_RETRY_ARRIVE = 250L;
 
     private final transient HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10)).build();
@@ -307,6 +315,14 @@ public final class PharmaLedger {
 
 
     /**
+     * Submits one command, and waits for the contract it acts on.
+     *
+     * A PARTICIPANT ANSWERS WHEN IT HAS THE TRANSACTION ITSELF, not when the
+     * other one has it. The story changes sides at every hand-over, so the next
+     * command can reach a participant before the contract it names: the owner's
+     * run of 2026-12-18 on Splice 0.11.0 ended there with CONTRACT_NOT_FOUND.
+     * That refusal commits nothing, so the command is submitted again.
+     *
      * @param strActAs the submitting party
      * @param strCommand one command, already JSON
      * @return the response body
@@ -315,10 +331,37 @@ public final class PharmaLedger {
      */
     public String strSubmit(String strActAs, String strCommand)
             throws IOException, InterruptedException {
-        String strId = "pharma-" + Long.toString(System.nanoTime(), 36);
-        return strPost("/v2/commands/submit-and-wait-for-transaction",
-                strBodySubmit(strId, strActAs, strCommand).getBytes(StandardCharsets.UTF_8),
-                "application/json", N_SECONDS_CALL);
+        return strSubmit(strActAs, strCommand, N_MS_ARRIVE);
+    }
+
+
+    /**
+     * @param strActAs the submitting party
+     * @param strCommand one command, already JSON
+     * @param nMsArrive how long a contract it names may take to arrive
+     * @return the response body
+     * @throws IOException when the participant refuses, at once or still at the
+     *         end of that time
+     * @throws InterruptedException when the call is interrupted
+     */
+    String strSubmit(String strActAs, String strCommand, long nMsArrive)
+            throws IOException, InterruptedException {
+        long nNsEnd = System.nanoTime() + Duration.ofMillis(nMsArrive).toNanos();
+        while (true) {
+            String strId = "pharma-" + Long.toString(System.nanoTime(), 36);
+            try {
+                return strPost("/v2/commands/submit-and-wait-for-transaction",
+                        strBodySubmit(strId, strActAs, strCommand)
+                                .getBytes(StandardCharsets.UTF_8),
+                        "application/json", N_SECONDS_CALL);
+            }
+            catch (IOException ex) {
+                if (!String.valueOf(ex.getMessage()).contains(STR_CODE_NOT_FOUND)
+                        || System.nanoTime() - nNsEnd >= 0)
+                    throw ex;
+                Thread.sleep(N_MS_RETRY_ARRIVE);
+            }
+        }
     }
 
 
@@ -328,7 +371,7 @@ public final class PharmaLedger {
      * WITHOUT `userId` A WILDCARD PARTICIPANT REFUSES EVERY SUBMISSION -
      * `INVALID_TOKEN ... Cannot default user_id field because claims do not
      * specify an user-id`, measured 2026-09-26 by the app matrix on both Pharma
-     * cells, LocalNetND with `LocalNetAuth.ofWildcard()`, which is what the
+     * cells, LabNet with `LocalNetAuth.ofWildcard()`, which is what the
      * window builds for auth mode NONE. The same refusal is recorded for a
      * claimless token in `auth_inventory.md` section 4. With auth on the token
      * is minted for {@link #STR_USER}, so naming it changes nothing there.

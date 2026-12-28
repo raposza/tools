@@ -65,11 +65,11 @@ done
 # undone that then had to be done by hand on every pass: the artifacts never
 # reached the local repository, so downstream consumers went on resolving the
 # previous SNAPSHOT, and the shaded jar was never built, so starting the window
-# meant a second full build through run.sh --build.
+# meant a second full build through run-workbench.sh --build.
 #
 # -Papp costs the shade step - a few seconds and a 40 MB artifact - on every
-# run of this script. That is the price of `./test.sh && ./run.sh` being one
-# pass over the code instead of two.
+# run of this script. That is the price of `./test.sh && ./run-workbench.sh`
+# being one pass over the code instead of two.
 mvn install -Papp
 
 echo

@@ -8,9 +8,9 @@ import com.raposza.api.model.UserInfo;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.FontMetrics;
-import java.awt.event.ActionListener;
+import java.awt.Point;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +20,9 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTree;
@@ -38,11 +41,9 @@ import javax.swing.tree.TreeSelectionModel;
  * identifier before you start. The search box answers "what is this string";
  * this answers "what is here".
  *
- * The filter box filters WHAT WAS LOADED, not the ledger. It is a text match
- * over the labels and it never goes back to the participant, so a party that
- * exists but was not read will not appear no matter what is typed. Reload is a
- * separate button for exactly that reason - a filter that silently re-queried
- * would make a capped read look like a complete one.
+ * The filter leaves out WHAT WAS LOADED, not the ledger: the templates it
+ * names, with their contracts - {@link TemplateFilter}. The headings count
+ * what it took, so a filtered list never looks like a complete one.
  *
  * Author Claude/bentzn
  */
@@ -59,6 +60,15 @@ public final class NavigatorPanel extends JPanel {
      * a thing the pane can ask about before it is laid out.
      */
     private static final int CNT_GUTTER = 96;
+
+    /** The template name {@link #cntWidthStart} has room for. */
+    private static final int CNT_TEMPLATE_COL_START = 44;
+
+    /** The blanks {@link NavItem#pad} puts between the name and the id. */
+    private static final int CNT_GAP_COL = 2;
+
+    /** A template name longer than this does not widen the column further. */
+    private static final int CNT_TEMPLATE_COL_MAX = 64;
 
     /**
      * How the Contracts section is ordered: the template as the row shows it,
@@ -79,8 +89,12 @@ public final class NavigatorPanel extends JPanel {
     private final DefaultMutableTreeNode nodeRoot = new DefaultMutableTreeNode("ledger");
     private final DefaultTreeModel model = new DefaultTreeModel(nodeRoot);
     private final JTree tree = new JTree(model);
+    private final JScrollPane scroll = new JScrollPane(tree);
+    private final JButton btnFilter = new JButton();
+    private final JCheckBox chkFilter = new JCheckBox();
 
     private transient LedgerSnapshot snapshot;
+    private transient TemplateFilter filter = TemplateFilter.NONE;
     private transient Consumer<NavItem> listenerSelect;
 
     /** Set while the selection is being moved by code rather than by a click. */
@@ -108,13 +122,63 @@ public final class NavigatorPanel extends JPanel {
         // what happens to be loaded was the box most often mistaken for a
         // ledger search.
 
-        JScrollPane scroll = new JScrollPane(tree);
         scroll.setPreferredSize(GuiScale.dim(340, 400));
+
+        // A FILTER AGAIN, AND NOT THE ONE THAT WENT - the owner's request of
+        // 2026-12-18. That one was typed into and read as a ledger search;
+        // this is a list of what to leave out, behind a button, and the
+        // headings say how much it took.
+        btnFilter.setToolTipText("choose templates to hide, with their contracts");
+        // NO LABEL - the owner's instruction, 2026-12-18: it stands at the
+        // button it switches.
+        chkFilter.setToolTipText("filter on or off; off, the tree shows everything and the list"
+                + " is kept");
+        chkFilter.getAccessibleContext().setAccessibleName("Filter on");
+        JPanel pnlBelow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        pnlBelow.setBorder(GuiScale.border(6, 0, 0, 0));
+        pnlBelow.add(chkFilter);
+        pnlBelow.add(Box.createHorizontalStrut(GuiScale.scale(4)));
+        pnlBelow.add(btnFilter);
 
         setBorder(GuiScale.border(8, 8, 4, 4));
         add(scroll, BorderLayout.CENTER);
+        add(pnlBelow, BorderLayout.SOUTH);
+        setFilter(TemplateFilter.NONE, true);
 
         setEnabledControls(false);
+    }
+
+
+    /**
+     * @param runNew run when the filter button is pressed
+     */
+    public void onFilter(Runnable runNew) {
+        btnFilter.addActionListener(evt -> runNew.run());
+    }
+
+
+    /**
+     * @param sinkNew told whether the filter is to be in force
+     */
+    void onFilterActive(Consumer<Boolean> sinkNew) {
+        chkFilter.addActionListener(evt -> sinkNew.accept(chkFilter.isSelected()));
+    }
+
+
+    /**
+     * @param filterKept the patterns, for the button to count
+     * @param flagOn whether they are in force
+     */
+    void setFilter(TemplateFilter filterKept, boolean flagOn) {
+        chkFilter.setSelected(flagOn);
+        btnFilter.setText(filterKept.isEmpty() ? "Filter..."
+                : "Filter (" + filterKept.lstText().size() + ")...");
+        TemplateFilter filterNew = flagOn ? filterKept : TemplateFilter.NONE;
+        if (filterNew.lstText().equals(filter.lstText()))
+            return;
+        this.filter = filterNew;
+        if (snapshot != null)
+            refresh(snapshot);
     }
 
 
@@ -254,33 +318,80 @@ public final class NavigatorPanel extends JPanel {
 
 
     /**
-     * Kept so the window can still ask for a re-read; nothing in this panel
-     * raises it since the Reload button went.
+     * How wide this pane starts: room for a contract row with a template name of
+     * {@link #CNT_TEMPLATE_COL_START} characters, whatever is on the ledger. A
+     * longer one is reached by the scrollbar or by dragging the divider.
      *
-     * @param listener what would have been called
+     * MEASURED in the tree's own font, which is the only thing that knows the
+     * display's scaling. A fixed pixel count is correct on the machine it was
+     * picked on and clips the last four characters everywhere else.
+     *
+     * @return the width, in pixels
      */
-    public void onReload(ActionListener listener) {
-        // no control raises this any more
+    public int cntWidthStart() {
+        FontMetrics metrics = tree.getFontMetrics(tree.getFont());
+        return metrics.charWidth('0')
+                * (CNT_TEMPLATE_COL_START + CNT_GAP_COL + ShortIds.CNT_ID_SHOWN)
+                + GuiScale.scale(CNT_GUTTER);
     }
 
 
     /**
-     * How wide this pane has to be for a contract row to arrive whole.
+     * Shows a later read of the same participant WITHOUT THE READER NOTICING
+     * anything but the difference: the row that was selected stays selected,
+     * the sections that were closed stay closed and the list does not move
+     * under the pointer.
      *
-     * MEASURED, not a number someone tried until it looked right. The rows are
-     * monospaced, so the width is the template column plus a shortened id in
-     * character widths off the tree's own font - which is the only thing that
-     * knows the display's scaling. A fixed pixel count is correct on the
-     * machine it was picked on and clips the last four characters everywhere
-     * else, and those four characters are the half of the id that
-     * distinguishes one contract from another.
-     *
-     * @return the width in pixels, gutter included
+     * @param snapshotNew what was just read
      */
-    public int cntWidthWanted() {
-        FontMetrics metrics = tree.getFontMetrics(tree.getFont());
-        return metrics.charWidth('0')
-                * (NavItem.CNT_TEMPLATE_COL + ShortIds.CNT_ID_SHOWN) + CNT_GUTTER;
+    void refresh(LedgerSnapshot snapshotNew) {
+        Point posView = scroll.getViewport().getViewPosition();
+        String strSelected = strIdSelected();
+        List<Integer> lstClosed = new ArrayList<>();
+        for (int idxChild = 0; idxChild < nodeRoot.getChildCount(); idxChild++) {
+            if (nodeRoot.getChildAt(idxChild).getChildCount() > 0
+                    && !tree.isExpanded(pathSection(idxChild)))
+                lstClosed.add(Integer.valueOf(idxChild));
+        }
+
+        flagQuiet = true;
+        try {
+            setSnapshot(snapshotNew);
+            for (Integer idxChild : lstClosed) {
+                tree.collapsePath(pathSection(idxChild.intValue()));
+            }
+            DefaultMutableTreeNode node = strSelected == null ? null
+                    : find(nodeRoot, strSelected);
+            if (node != null)
+                tree.setSelectionPath(new TreePath(node.getPath()));
+        }
+        finally {
+            flagQuiet = false;
+        }
+        // ONCE THE TREE HAS ITS NEW HEIGHT: until then the viewport refuses a
+        // position below the end of the old one.
+        scroll.validate();
+        scroll.getViewport().setViewPosition(posView);
+    }
+
+
+    private TreePath pathSection(int idxChild) {
+        return new TreePath(new Object[] { nodeRoot, nodeRoot.getChildAt(idxChild) });
+    }
+
+
+    /** @return what the selected row stands for, null for none and for a heading */
+    private String strIdSelected() {
+        DefaultMutableTreeNode node = (DefaultMutableTreeNode) tree.getLastSelectedPathComponent();
+        if (node == null || !(node.getUserObject() instanceof NavItem item))
+            return null;
+        return switch (item) {
+            case NavItem.Ct val -> val.contract().idContract();
+            case NavItem.Party val -> val.party().idParty();
+            case NavItem.Template val -> val.group().idTemplate().toString();
+            case NavItem.User val -> val.user().idUser();
+            case NavItem.Group val -> null;
+        };
     }
 
 
@@ -302,7 +413,7 @@ public final class NavigatorPanel extends JPanel {
     private void rebuild() {
         nodeRoot.removeAllChildren();
         if (snapshot != null) {
-            DefaultMutableTreeNode nodeBuilt = buildRoot(snapshot, "");
+            DefaultMutableTreeNode nodeBuilt = buildRoot(snapshot, "", filter);
             while (nodeBuilt.getChildCount() > 0) {
                 nodeRoot.add((DefaultMutableTreeNode) nodeBuilt.getChildAt(0));
             }
@@ -374,12 +485,16 @@ public final class NavigatorPanel extends JPanel {
      * @param strProblem why the call behind it returned nothing, null when it
      *        answered
      * @param strNote a note to show on the heading, null when there is none
+     * @param cntHidden how many the {@link TemplateFilter} left out, which the
+     *        heading says: a list that leaves something out in silence is a
+     *        wrong answer
      */
     private static void head(DefaultMutableTreeNode root, DefaultMutableTreeNode node,
-            String strLabel, String strProblem, String strNote) {
+            String strLabel, String strProblem, String strNote, int cntHidden) {
 
         boolean flagRefused = strProblem != null && !strProblem.isBlank();
-        String strCount = flagRefused ? "-" : String.valueOf(node.getChildCount());
+        String strCount = flagRefused ? "-" : node.getChildCount()
+                + (cntHidden == 0 ? "" : ", " + cntHidden + " hidden");
         node.setUserObject(new NavItem.Group(strLabel + " (" + strCount + ")",
                 flagRefused ? null : strNote, flagRefused ? strProblem : strNote));
         root.add(node);
@@ -400,6 +515,20 @@ public final class NavigatorPanel extends JPanel {
      * @return the root; its children are the four sections
      */
     static DefaultMutableTreeNode buildRoot(LedgerSnapshot snap, String strFilter) {
+        return buildRoot(snap, strFilter, TemplateFilter.NONE);
+    }
+
+
+    /**
+     * The same with templates left out.
+     *
+     * @param snap what was read
+     * @param strFilter substring to match against labels
+     * @param filter the templates to leave out, with their contracts
+     * @return the root; its children are the four sections
+     */
+    static DefaultMutableTreeNode buildRoot(LedgerSnapshot snap, String strFilter,
+            TemplateFilter filter) {
         String strNeedle = strFilter == null ? "" : strFilter.trim().toLowerCase(Locale.ROOT);
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("ledger");
 
@@ -409,7 +538,7 @@ public final class NavigatorPanel extends JPanel {
             if (matches(item, strNeedle))
                 nodeUser.add(new DefaultMutableTreeNode(item));
         }
-        head(root, nodeUser, "Users", snap.strProblemUser(), null);
+        head(root, nodeUser, "Users", snap.strProblemUser(), null, 0);
 
         DefaultMutableTreeNode nodeParty = new DefaultMutableTreeNode();
         Map<String, String> mapPartyLabel = mapLabelOf(snap.lstParty());
@@ -419,7 +548,7 @@ public final class NavigatorPanel extends JPanel {
             if (matches(item, strNeedle))
                 nodeParty.add(new DefaultMutableTreeNode(item));
         }
-        head(root, nodeParty, "Parties", snap.strProblemParty(), null);
+        head(root, nodeParty, "Parties", snap.strProblemParty(), null, 0);
 
         String strNote = noteContract(snap);
 
@@ -429,25 +558,52 @@ public final class NavigatorPanel extends JPanel {
         // section was twice as tall as the ledger. Selecting a template shows
         // its signature, which is the thing a template has that a contract
         // does not.
+        int cntTemplateHidden = 0;
         for (LedgerSnapshot.TemplateGroup group : snap.lstTemplate()) {
+            if (filter.isHidden(group.idTemplate())) {
+                cntTemplateHidden++;
+                continue;
+            }
             NavItem.Template item = new NavItem.Template(group);
             if (matches(item, strNeedle))
                 nodeTemplate.add(new DefaultMutableTreeNode(item));
         }
         head(root, nodeTemplate, "Templates seen", snap.strProblemContract(),
-                strNote);
+                strNote, cntTemplateHidden);
 
         DefaultMutableTreeNode nodeContract = new DefaultMutableTreeNode();
-        List<Contract> lstContract = new ArrayList<>(snap.lstContract());
+        List<Contract> lstContract = lstContractShown(snap, filter);
         lstContract.sort(COMP_CONTRACT);
+        int cntCol = cntColOf(lstContract);
         for (Contract contract : lstContract) {
-            NavItem.Ct item = new NavItem.Ct(contract);
+            NavItem.Ct item = new NavItem.Ct(contract, cntCol);
             if (matches(item, strNeedle))
                 nodeContract.add(new DefaultMutableTreeNode(item));
         }
-        head(root, nodeContract, "Contracts", snap.strProblemContract(), strNote);
+        head(root, nodeContract, "Contracts", snap.strProblemContract(), strNote,
+                snap.lstContract().size() - lstContract.size());
 
         return root;
+    }
+
+
+    private static List<Contract> lstContractShown(LedgerSnapshot snap, TemplateFilter filter) {
+        List<Contract> lstOut = new ArrayList<>(snap.lstContract());
+        lstOut.removeIf(contract -> filter.isHidden(contract.idTemplate()));
+        return lstOut;
+    }
+
+
+    /**
+     * @param lstContract the contracts of one list
+     * @return how wide its template column is: the longest name, within bounds
+     */
+    static int cntColOf(List<Contract> lstContract) {
+        int cntCol = NavItem.CNT_TEMPLATE_COL;
+        for (Contract contract : lstContract) {
+            cntCol = Math.max(cntCol, strTemplateOf(contract).length());
+        }
+        return Math.min(cntCol, CNT_TEMPLATE_COL_MAX);
     }
 
 
@@ -455,7 +611,7 @@ public final class NavigatorPanel extends JPanel {
      * @param contract the contract
      * @return the template as the contract row shows it, never null
      */
-    private static String strTemplateOf(Contract contract) {
+    static String strTemplateOf(Contract contract) {
         if (contract.idTemplate() == null || contract.idTemplate().shortName() == null)
             return "";
         return contract.idTemplate().shortName();

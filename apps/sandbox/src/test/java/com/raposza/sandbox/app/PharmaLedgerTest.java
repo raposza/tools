@@ -4,6 +4,7 @@ package com.raposza.sandbox.app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -12,6 +13,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.net.httpserver.HttpServer;
 
@@ -104,6 +106,85 @@ class PharmaLedgerTest {
                 + "{\"CreateCommand\":{}}]}}", strBody);
         assertEquals("participant_admin", PharmaLedger.STR_USER);
     }
+
+
+    /** The contract of the other participant arrives a moment later: his run of 2026-12-18. */
+    @Test
+    void aContractThatIsNotThereYetIsWaitedFor() throws Exception {
+        AtomicInteger cntCall = new AtomicInteger();
+        HttpServer server = serverSubmit(cntCall, 2, 404, "{\"code\":\"CONTRACT_NOT_FOUND\"}");
+        try {
+            assertEquals("{}", ledgerOf(server).strSubmit("Alice::1220", "{}"));
+        }
+        finally {
+            server.stop(0);
+        }
+        assertEquals(3, cntCall.get());
+    }
+
+
+    @Test
+    void aContractThatNeverArrivesIsTheErrorItWas() throws Exception {
+        AtomicInteger cntCall = new AtomicInteger();
+        HttpServer server = serverSubmit(cntCall, Integer.MAX_VALUE, 404,
+                "{\"code\":\"CONTRACT_NOT_FOUND\"}");
+        try {
+            IOException ex = assertThrows(IOException.class,
+                    () -> ledgerOf(server).strSubmit("Alice::1220", "{}", 0));
+            assertTrue(ex.getMessage().contains("CONTRACT_NOT_FOUND"), ex.getMessage());
+        }
+        finally {
+            server.stop(0);
+        }
+        assertEquals(1, cntCall.get());
+    }
+
+
+    @Test
+    void anyOtherRefusalIsNotSubmittedAgain() throws Exception {
+        AtomicInteger cntCall = new AtomicInteger();
+        HttpServer server = serverSubmit(cntCall, Integer.MAX_VALUE, 400,
+                "{\"code\":\"DAML_AUTHORIZATION_ERROR\"}");
+        try {
+            assertThrows(IOException.class,
+                    () -> ledgerOf(server).strSubmit("Alice::1220", "{}"));
+        }
+        finally {
+            server.stop(0);
+        }
+        assertEquals(1, cntCall.get());
+    }
+
+
+    private static PharmaLedger ledgerOf(HttpServer server) {
+        return new PharmaLedger("http://127.0.0.1:" + server.getAddress().getPort(), null);
+    }
+
+
+    /**
+     * @param cntCall counts the submissions
+     * @param nRefused how many of them are refused, from the first on
+     * @param nStatus the refusal's status
+     * @param strRefusal the refusal's body
+     * @return a started server that takes the others
+     */
+    private static HttpServer serverSubmit(AtomicInteger cntCall, int nRefused, int nStatus,
+            String strRefusal) throws IOException {
+        HttpServer server = HttpServer.create(
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/v2/commands/", exch -> {
+            exch.getRequestBody().readAllBytes();
+            boolean flagRefused = cntCall.incrementAndGet() <= nRefused;
+            byte[] arrOut = (flagRefused ? strRefusal : "{}").getBytes(StandardCharsets.UTF_8);
+            exch.sendResponseHeaders(flagRefused ? nStatus : 200, arrOut.length);
+            try (OutputStream out = exch.getResponseBody()) {
+                out.write(arrOut);
+            }
+        });
+        server.start();
+        return server;
+    }
+
 
     /**
      * The grant and the revoke send the SAME body, and the revoke is a PATCH

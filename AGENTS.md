@@ -20,19 +20,18 @@ runtime.
 | `apps/workbench` | inspects and acts on a participant |
 | the JWKS mint | Raposza OIDC, its own project `github.com/raposza/OIDC`, resolved from Maven Central as an artefact - D-774 |
 
-`README.md` carries the capability support matrix - what works, on which Canton
-generation, measured against which version. Read it before claiming anything
+`README_LONG_TIME.md` carries the capability support table - what works, on which
+Canton generation, measured against which version. Read it before claiming anything
 about what the tool supports.
 
 ## Scripts - modify these rather than handing out Maven incantations
 
 * `./build.sh` - `mvn install -DskipTests`
 * `./test.sh` - the one-command all-green check. Headless, needs no
-  participant. One opt-in gate: `RAPOSZA_IT_PG=1` adds the suite that starts
-  the embedded PostgreSQL
+  participant, and every test runs from a plain checkout
 * `./run-sandbox.sh [--build] [--cli]` - the Sandbox, from the shaded jar. The
   window by default; `--cli` runs the stack in the terminal
-* `./run.sh [--build]` - the Workbench
+* `./run-workbench.sh [--build]` - the Workbench
 * `./clean.sh` - `mvn clean`
 
 All of them run from the repository root, not from a module directory. Do not
@@ -55,9 +54,9 @@ raposza/                  development aggregator, packaging pom
     raposza-render/        renderers, the coercer, command emitters
     caql-core/            the language: parser, runner, transcript, audit
     raposza-target-2x/     Ledger API v1  (Canton 2.9, 2.10)
-    raposza-target-3x/     Ledger API v2  (Canton 3.4, 3.5)
-    raposza-runtime/       process supervision, embedded PostgreSQL, free ports
-    raposza-canton/        installations, config, launching, DARs, PQS
+    raposza-target-3x/     Ledger API v2  (Canton 3.4 and later)
+    raposza-settings/      the settings files
+    raposza-canton/        installations, config, launching, DARs
     raposza-sandbox/       the stack: what a sandbox IS and its start order
     raposza-bom/           bill of materials - NOT ACTIVE, no source
   apps/
@@ -67,6 +66,11 @@ raposza/                  development aggregator, packaging pom
   *.sh                    the scripts above
 ```
 
+Process supervision, the embedded PostgreSQL and free ports are
+`com.raposza:raposza-runtime`; LabNet, the description file and PQS are
+`com.raposza:raposza-labnet`. Both are projects of their own, resolved from
+Maven Central, and `platform/pom.xml` names their versions.
+
 Group root: `com.raposza`.
 
 **The root reactor is a development aggregator, not the release structure.** It
@@ -74,8 +78,9 @@ lists `platform`, `apps/sandbox` and `apps/workbench` - the mint left it for
 its own tree, D-774 - and each application takes
 `platform/pom.xml` as its parent. The intended structure is one independent
 build per application consuming released platform artefacts through
-`raposza-bom`. Nothing has been released, so the BOM is empty. Do not write
-documentation describing the target as if it were the tree.
+`raposza-bom`. The applications are released together, as two jars of one
+version, and the platform modules are not published, so the BOM is empty. Do
+not write documentation describing the target as if it were the tree.
 
 ## The thing that must never silently break
 
@@ -193,9 +198,8 @@ live-environment runs. Those establish what a vendor build does rather than what
 this code does, and they need installed Canton binaries that cannot be
 redistributed.
 
-A live-gated test is not automatically out of scope. `RAPOSZA_IT_PG` gates a
-test that pins behaviour this software promises, and it is public. The question
-is what a test establishes, not what it needs to run.
+A live-gated test is not automatically out of scope. The question is what a test
+establishes, not what it needs to run.
 
 ## Never commit
 

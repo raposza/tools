@@ -39,7 +39,7 @@ public final class UserPicker extends JPanel {
 
     public UserPicker() {
         super(new BorderLayout(GuiScale.scale(6), 0));
-        add(new JLabel("work as"), BorderLayout.WEST);
+        add(new JLabel("Work as"), BorderLayout.WEST);
         add(cmbUser, BorderLayout.CENTER);
         cmbUser.addActionListener(ev -> {
             if (!flagFilling && runOnChange != null)

@@ -3,6 +3,7 @@
 package com.raposza.gui;
 
 import com.raposza.api.profile.HostProfile;
+import com.raposza.settings.UiSettings;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
@@ -62,15 +63,12 @@ public final class WorkbenchApp {
         }
 
         try {
-            // NO SCALE IS SET HERE, and that is the fix rather than an
-            // omission. `sun.java2d.uiScale=2` and `flatlaf.uiScale=1.03`
-            // were written unconditionally here, so a window sized for one 4K
-            // desktop came out at double size on every other display - and the
-            // Sandbox window beside it rendered correctly on both, because it
-            // sets neither.
-            // The desktop's own scaling is the answer on both machines, and a
-            // display that needs a factor takes one on the command line:
-            // -Dsun.java2d.uiScale, which this no longer overwrites.
+            // THE SCALE IS THE DESKTOP'S unless somebody chose another behind
+            // the gear, and one on the command line stands over both. No
+            // factor is written here: one was, and a window sized for one 4K
+            // desktop came out at double size on every other display. BEFORE
+            // any Swing: the toolkit reads it once.
+            UiSettings.ofDefaults().applyAtStart();
             // The design package - Inter, Hack, the accent, the arcs - BEFORE
             // the look and feel instance exists. D-848, todo.md DS-8.
             GuiDesign.install();
@@ -117,34 +115,49 @@ public final class WorkbenchApp {
 
 
     /**
-     * Reads the document and opens the window on the one participant it names.
+     * Reads the document and opens the window on the participants it names.
      *
-     * The read happens BEFORE the window, and a failure is reported instead of
-     * one: a window offering a profile built from a document that could not be
-     * read would fail again on Connect, one layer further from the cause.
+     * THE WINDOW OPENS WHATEVER THE ANSWER, and a Sandbox that is not open or
+     * not ready yet is waited for - the owner's runs of 2026-12-18. An answer
+     * that is no Sandbox's is reported, and the window then asks what to
+     * connect to.
      *
      * @param strUrl the discovery endpoint
      */
     private static void openOnSandbox(String strUrl) {
         Discovery doc;
-        HostProfile profile;
         try {
             doc = Discovery.fetch(strUrl);
-            profile = doc.profile();
         }
         catch (RuntimeException ex) {
+            if (Discovery.isUnreachable(ex)) {
+                openWaiting(strUrl, SandboxWait.strWhyOf(ex));
+                return;
+            }
             String strMsg = "Could not read the Sandbox discovery document.\n\n"
                     + strUrl + "\n\n" + ex.getMessage();
             System.err.println(strMsg);
             JOptionPane.showMessageDialog(null, strMsg, "workbench",
                     JOptionPane.ERROR_MESSAGE);
+            MainWindow.open(List.of());
             return;
         }
 
+        if (!doc.isReady()) {
+            openWaiting(strUrl, SandboxWait.strWhyOf(doc));
+            return;
+        }
+        HostProfile profile = doc.onNode(doc.lstIdxLedger().get(0).intValue()).profile();
         System.out.println("sandbox " + doc.strVersion() + " " + doc.strEdition()
                 + " at " + profile.nameHost() + ":" + profile.portLedger()
                 + ", ledger api " + doc.generation());
         MainWindow.open(List.of(profile), doc);
+    }
+
+
+    private static void openWaiting(String strUrl, String strWhy) {
+        System.out.println("waiting for the sandbox at " + strUrl + " - " + strWhy);
+        MainWindow.openWaiting(strUrl, strWhy);
     }
 
 

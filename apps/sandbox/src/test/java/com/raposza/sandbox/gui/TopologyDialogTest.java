@@ -5,9 +5,13 @@ package com.raposza.sandbox.gui;
 import com.raposza.sandbox.app.DiscoveryDoc;
 
 import com.raposza.labnet.LocalNetPorts;
+import com.raposza.labnet.SetupDescription;
+import com.raposza.sandbox.app.SetupDoc;
 
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -20,6 +24,7 @@ import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,6 +48,9 @@ class TopologyDialogTest {
         // OK IS THE EXPANDED WINDOW'S ANSWER, and it starts the topology the
         // panel is about - his instruction of 2026-11-17.
         assertEquals(DiscoveryDoc.STR_TOPOLOGY_LOCALNET, TopologyDialog.strTopologyOf("OK"));
+        // AND A DESCRIPTION FILE IS A LABNET'S.
+        assertEquals(DiscoveryDoc.STR_TOPOLOGY_LOCALNET,
+                TopologyDialog.strTopologyOf("Open description..."));
         assertNull(TopologyDialog.strTopologyOf("Cancel"));
         assertNull(TopologyDialog.strTopologyOf(null));
         assertNull(TopologyDialog.strTopologyOf(JOptionPane.UNINITIALIZED_VALUE));
@@ -83,6 +91,28 @@ class TopologyDialogTest {
             lstRole.add("org-" + lstRole.size());
         }
         assertNotNull(TopologyDialog.strRefusalOf("one-too-many", lstRole));
+    }
+
+
+    /**
+     * THE FILE'S PARTICIPANTS ARE THE WINDOW'S, a position left out included,
+     * and a name this window cannot run is refused before the window opens.
+     */
+    @Test
+    void aDescriptionBringsItsParticipants(@TempDir Path dirTmp) throws IOException {
+        SetupDoc doc = SetupDoc.ofNew("demo", "0.11.0");
+        doc.seedUnits(List.of(
+                new SetupDoc.UnitSeed("seller", 1, false, List.of(), List.of()),
+                new SetupDoc.UnitSeed("intermediary", 3, false, List.of(), List.of())));
+        SetupDescription setup = doc.write(dirTmp.resolve("demo" + SetupDoc.STR_SUFFIX));
+
+        assertEquals(List.of("sv", "seller", "", "intermediary"), setup.lstRole());
+        assertNull(TopologyDialog.strSetupRefusalOf(setup));
+
+        doc.seedUnits(List.of(new SetupDoc.UnitSeed("s".repeat(21), 1, false, List.of(),
+                List.of())));
+        assertNotNull(TopologyDialog.strSetupRefusalOf(
+                doc.write(dirTmp.resolve("long" + SetupDoc.STR_SUFFIX))));
     }
 
 
@@ -134,7 +164,8 @@ class TopologyDialogTest {
             SwingUtilities.invokeAndWait(btnCancel::doClick);
 
             assertFalse(pnlRoles.isVisible());
-            assertEquals(3, pane.getOptions().length);
+            assertEquals(4, pane.getOptions().length);
+            assertEquals("Open description...", ((JButton) pane.getOptions()[3]).getText());
             assertEquals(TopologyDialog.LST_ROLE_DEFAULT, pane.lstRole());
             assertEquals(JOptionPane.UNINITIALIZED_VALUE, pane.getValue());
         }

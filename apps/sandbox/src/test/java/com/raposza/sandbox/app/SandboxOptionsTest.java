@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.app;
 
-import com.raposza.canton.install.Edition;
+import com.raposza.runtime.install.Edition;
 import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.process.SandboxLauncher;
 

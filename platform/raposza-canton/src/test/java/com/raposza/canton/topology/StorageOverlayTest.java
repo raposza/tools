@@ -61,13 +61,24 @@ class StorageOverlayTest {
 
     @Test
     void theSequencerDriverIsNested() {
-        // The reference sequencer keeps its own store under sequencer.config,
+        // The sequencer keeps its own store under sequencer.config,
         // separately from the node's own storage.
         String strConf = StorageOverlay.of("raposza", PG_BASE).render();
-        int idxSequencerBlock = strConf.indexOf("type = \"reference\"");
+        int idxSequencerBlock = strConf.indexOf("      sequencer {\n        config {\n");
         int idxDriverDb = strConf.indexOf("raposza_sequencer_driver");
         assertTrue(idxSequencerBlock > 0);
         assertTrue(idxDriverDb > idxSequencerBlock);
+    }
+
+
+    /** Canton 3.8 refuses `reference` and 3.7 has no `BFT` in its sandbox: his run of 2026-12-18. */
+    @Test
+    void theSequencersTypeIsLeftToCanton() {
+        for (String strConf : new String[] { StorageOverlay.of("raposza", PG_BASE).render(),
+                MemoryOverlay.of().render() }) {
+            assertEquals(0, count(strConf, "reference"));
+            assertEquals(4, count(strConf, "type = "));
+        }
     }
 
 

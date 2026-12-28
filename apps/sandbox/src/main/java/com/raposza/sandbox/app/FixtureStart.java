@@ -5,7 +5,7 @@ package com.raposza.sandbox.app;
 import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.DpmBundles;
 import com.raposza.canton.install.ToolchainRoots;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 
 import java.io.IOException;
 import java.nio.file.Path;

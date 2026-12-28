@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
@@ -135,10 +136,12 @@ public final class FilePackageCache implements PackageCache_i {
 
         try {
             Files.createDirectories(dirRoot);
-            if (arrArchive != null)
-                writeAtomic(fileArchive, arrArchive);
+            // THE ARCHIVE LAST. ids() is read off the archives, so a package
+            // another tab sees there has its decoded form beside it already.
             if (shape != null)
                 writeAtomic(fileDecoded, mapper.writeValueAsBytes(shape));
+            if (arrArchive != null)
+                writeAtomic(fileArchive, arrArchive);
         }
         catch (IOException ex) {
             throw new UncheckedIOException("cannot write package " + idPackage
@@ -201,15 +204,26 @@ public final class FilePackageCache implements PackageCache_i {
     }
 
 
+    /**
+     * A TEMPORARY NAME OF ITS OWN PER WRITE. Every tab of the Workbench reads
+     * its participant at the same moment and they hold the same packages: with
+     * one name per package one tab moved the file another was about to move,
+     * and that package was skipped - observed 2026-12-18 on four participants.
+     */
     private static void writeAtomic(Path file, byte[] arrData) throws IOException {
-        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.write(tmp, arrData);
+        Path tmp = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".tmp");
         try {
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            Files.write(tmp, arrData);
+            try {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            }
+            catch (AtomicMoveNotSupportedException ex) {
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
         }
-        catch (AtomicMoveNotSupportedException ex) {
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+        finally {
+            Files.deleteIfExists(tmp);
         }
     }
 

@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2026 bentzn -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<!-- Author Claude/bentzn  Generated 2026-10-12T07:03:15Z  Updated 2026-10-26T18:45:00Z -->
+<!-- Author Claude/bentzn  Generated 2026-10-12T07:03:15Z  Updated 2026-12-28T11:39:00Z -->
 # First installation — Linux and Windows
 
 From a clean machine to a running Sandbox and Workbench. You install Java and download Raposza; the Sandbox downloads and installs DPM, the Daml SDK and Splice itself. The versions below are the ones this release is built and tested with:
@@ -8,9 +8,9 @@ From a clean machine to a running Sandbox and Workbench. You install Java and do
 | | version |
 | --- | --- |
 | Java | 21 or newer |
-| Daml SDK | 3.6.3 |
-| Splice | 0.9.4 |
-| Raposza | 0.8.0 |
+| Daml SDK | 3.8.1 |
+| Splice | 0.11.0 |
+| Raposza | 0.8.1 |
 
 Linux commands run in a shell; Windows commands run in PowerShell. Nothing asks for administrator rights, on either platform.
 
@@ -43,7 +43,7 @@ java -version
 
 ## 2. Download Raposza
 
-Download 3 files: `sandbox-0.8.0-app.jar`, `workbench-0.8.0-app.jar` and `SHA256SUMS` from the [Raposza 0.8.0 release](https://github.com/raposza/tools/releases/tag/v0.8.0) into your Downloads folder.
+Download 3 files: `sandbox-0.8.1-app.jar`, `workbench-0.8.1-app.jar` and `SHA256SUMS` from the [Raposza 0.8.1 release](https://github.com/raposza/tools/releases/tag/v0.8.1) into your Downloads folder.
 
 On Windows, Edge warns about each jar: choose **Keep file**.
 
@@ -73,14 +73,14 @@ Linux:
 
 ```
 cd ~/Downloads
-java -jar sandbox-0.8.0-app.jar
+java -jar sandbox-0.8.1-app.jar
 ```
 
 Windows - PowerShell:
 
 ```
 cd $env:USERPROFILE\Downloads
-java -jar sandbox-0.8.0-app.jar
+java -jar sandbox-0.8.1-app.jar
 ```
 
 1. Choose **Single participant**.
@@ -88,7 +88,7 @@ java -jar sandbox-0.8.0-app.jar
 
    Press **Download DPM**. The Sandbox downloads DPM, Digital Asset's package manager, and installs it with the Daml SDK it comes with. The download is about 1.2 GB and takes a while. When the log says **Installed DPM with DAML SDK**, followed by the version, the **SDK** box shows that version.
 
-   If your network blocks the download, download `dpm-3.6.3-linux-amd64.tar.gz` or `dpm-3.6.3-windows-amd64.zip` from `https://get.digitalasset.com/install/dpm-sdk/` on a machine that can, and press **Install DPM from file...** instead. It installs with no network.
+   If your network blocks the download, download `dpm-3.8.1-linux-amd64.tar.gz` or `dpm-3.8.1-windows-amd64.zip` from `https://get.digitalasset.com/install/dpm-sdk/` on a machine that can, and press **Install DPM from file...** instead. It installs with no network.
 
    The check can be run again at any time: **Settings** tab, **Check this machine**.
 3. Open the **Settings** tab and press **Create Aviation test data**.
@@ -108,19 +108,19 @@ Linux:
 
 ```
 cd ~/Downloads
-java -jar workbench-0.8.0-app.jar
+java -jar workbench-0.8.1-app.jar
 ```
 
 Windows - PowerShell:
 
 ```
 cd $env:USERPROFILE\Downloads
-java -jar workbench-0.8.0-app.jar
+java -jar workbench-0.8.1-app.jar
 ```
 
 1. Choose **a local Sandbox**, leave the default port and press **OK**. It takes a few seconds for the data to load.
-2. **work as** shows `participant_admin`, a user that can see users and parties.
-3. Select **superuser** in **work as**. It shows no users and parties, but the templates and contracts are visible: the aircraft, their components and their defects.
+2. **Work as** shows `participant_admin`, a user that can see users and parties.
+3. Select **superuser** in **Work as**. It shows no users and parties, but the templates and contracts are visible: the aircraft, their components and their defects.
 4. Open the **CaQL** tab. **Ctrl+Enter** runs one line. To create and list parties and users, work as `participant_admin` again. For everything else, work as `superuser`, or as another user to test its privileges.
 5. **Skills** is a reference of CaQL that you can give to an LLM to help it write CaQL statements.
 
@@ -134,9 +134,9 @@ Prerequisite: DPM must be installed. See [3. Start the Sandbox with one particip
 2. Start the Sandbox again, as in step 3. The check does not come up again.
 3. Choose **LabNet**.
 4. The **Splice** box is empty. Press **Install** beside it. The **Install Splice** dialog takes a moment to load the Splice versions; it lists 0.8 and later.
-5. Press **Install** on 0.9.4, about 800 MB. The dialog closes when Splice is installed, and the **Splice** box shows the version.
+5. Press **Install** on 0.11.0, about 970 MB. The dialog closes when Splice is installed, and the **Splice** box shows the version.
 
-   Splice 0.9.4 runs on the Canton 3.6 that DPM installed in step 3. A Splice version whose Canton line is not installed offers it when it starts: **Download** installs it through DPM, **Install from file...** from a DPM archive.
+   Each Splice version runs on one Canton line, 0.11.0 on Canton 3.8. If DPM installed another line in step 3, the start offers the right one: **Download** installs it through DPM, **Install from file...** from a DPM archive.
 6. Open the **Settings** tab and press **Create Pharma test data**.
 
    The Sandbox builds the test fixture and starts LabNet with the Pharma data.
@@ -148,14 +148,14 @@ Linux:
 
 ```
 cd ~/Downloads
-java -jar workbench-0.8.0-app.jar
+java -jar workbench-0.8.1-app.jar
 ```
 
 Windows - PowerShell:
 
 ```
 cd $env:USERPROFILE\Downloads
-java -jar workbench-0.8.0-app.jar
+java -jar workbench-0.8.1-app.jar
 ```
 
 Connect as in step 4. It opens one tab per participant, `app-provider`, `app-user` and `sv`, and each tab shows what that participant sees.
@@ -166,10 +166,10 @@ Connect as in step 4. It opens one tab per participant, `app-provider`, `app-use
 
 Every Sandbox window writes one debug log with everything it does. The console prints its path when the window opens, as `debug log:`. The files are in `~/.raposza/logs` on Linux and `%APPDATA%\raposza\logs` on Windows; the newest ten are kept.
 
-Attach that file to a bug report at [github.com/raposza/tools/issues](https://github.com/raposza/tools/issues). It holds the Sandbox's test credentials and your proxy and Java environment variables as they are set; if a proxy password is among them, remove it before you send the file.
+Attach that file to a bug report at [github.com/raposza/tools/issues](https://github.com/raposza/tools/issues). It holds the Sandbox's log and your proxy and Java environment variables, with the passwords and your account name replaced by markers such as `[secret]`. Read it before you send it. A file written by 0.8.0 or earlier holds a proxy password in clear: do not send one of those.
 
 Upgrading from 0.7.0 or earlier: a snapshot taken with it holds a PostgreSQL 14 database, and this release runs PostgreSQL 17. **Start** on such a snapshot says so and restores nothing. Delete the snapshot - right-click it in the list - and take it again; for the founding snapshot, press **Reset founding** on the **Settings** tab.
 
 ---
 
-Building from source: [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md). Where Raposza keeps its files: [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md), section 6. Before running the Sandbox on a shared machine, read [SECURITY.md](SECURITY.md).
+Running your own application on the Sandbox: [apps/sandbox/README.md](apps/sandbox/README.md). Building from source: [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md). Where Raposza keeps its files: [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md), section 6. Before running the Sandbox on a shared machine, read [SECURITY.md](SECURITY.md).

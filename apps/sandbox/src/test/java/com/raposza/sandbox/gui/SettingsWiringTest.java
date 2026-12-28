@@ -4,9 +4,10 @@ package com.raposza.sandbox.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.raposza.canton.install.Edition;
+import com.raposza.runtime.install.Edition;
 import com.raposza.canton.install.ToolchainRoots;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
+import com.raposza.labnet.Snapshots;
 import com.raposza.labnet.SpliceInstallations;
 import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.app.SandboxOptions;
@@ -65,7 +66,7 @@ class SettingsWiringTest {
         assertEquals(dirRoot.resolve("sandbox").resolve(strKey),
                 SandboxProfile.dirRunDefault(version, Edition.OPEN_SOURCE));
         assertEquals(dirRoot.resolve("snapshots").resolve(strKey),
-                Snapshots.dirRootOf(version, Edition.OPEN_SOURCE));
+                Snapshots.ofRoot(strKey).dirRoot());
         assertEquals(dirRoot.resolve("profiles"), ProfileStore.ofDefaults().dirRoot());
     }
 

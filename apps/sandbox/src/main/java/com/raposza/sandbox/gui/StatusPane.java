@@ -9,6 +9,7 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
@@ -22,10 +23,11 @@ import javax.swing.table.DefaultTableModel;
 /**
  * What the stack is, while it is up.
  *
- * The table is {@link ReadyReport} and nothing else - the same map that is
- * printed to the terminal and written to `sandbox.properties`. A window that
- * assembled its own view of the ports would be a third rendering of those
- * facts and the one nobody would think to check against the file.
+ * The table is {@link ReadyReport}, the same map that is printed to the
+ * terminal and written to `sandbox.properties`, and the app servers' web
+ * fronts. A window that assembled its own view of the ports would be a third
+ * rendering of those facts and the one nobody would think to check against the
+ * file.
  *
  * <h2>The status file is a ROW, not a label</h2>
  *
@@ -60,7 +62,18 @@ public final class StatusPane extends JPanel {
 
     private static final int N_COLUMN_VALUE = 1;
 
+    /** What the keys of the stack's own web pages begin with. */
+    private static final String STR_PREFIX_UI = "ui. ";
+
+    /** What the keys of the app servers' web fronts begin with. */
+    private static final String STR_PREFIX_FRONT = "web. ";
+
     private BiConsumer<String, String> sinkCopy;
+
+    /** What the stack reported, empty while none is up. */
+    private transient Map<String, String> mapBase = Map.of();
+
+    private transient Map<String, String> mapFront = Map.of();
 
     private final DefaultTableModel model = new DefaultTableModel(new Object[] { "key", "value" },
             0) {
@@ -128,13 +141,13 @@ public final class StatusPane extends JPanel {
      * @param strFileStatus the status file's path, listed first, or null
      */
     public void setReport(ReadyReport report, String strFileStatus) {
-        model.setRowCount(0);
-        if (report == null)
-            return;
-
-        if (strFileStatus != null)
-            model.addRow(new Object[] { STR_KEY_STATUS_FILE, strFileStatus });
-        addRows(report.map());
+        Map<String, String> mapRow = new LinkedHashMap<>();
+        if (report != null) {
+            if (strFileStatus != null)
+                mapRow.put(STR_KEY_STATUS_FILE, strFileStatus);
+            mapRow.putAll(report.map());
+        }
+        setRows(mapRow);
     }
 
 
@@ -148,16 +161,65 @@ public final class StatusPane extends JPanel {
      * @param mapRow key to value, in iteration order, replacing what is shown
      */
     public void setRows(Map<String, String> mapRow) {
-        model.setRowCount(0);
-        addRows(mapRow);
+        this.mapBase = new LinkedHashMap<>(mapRow);
+        fill();
     }
 
 
     /**
-     * @param mapRow key to value, appended in iteration order
+     * The app servers' web fronts, listed with the rest - the owner's request
+     * of 2026-12-18. They are served while their apps are, which is not the
+     * moment the stack reports, so they are told separately. LabNet's login
+     * stands after them, as `db.password` stands beside the database - his
+     * yes of 2026-12-20: a click copies it, and there is no button.
+     *
+     * @param mapUrl front to URL, in the description's order
+     * @param mapLogin the login's rows, keyed as they are shown; empty while
+     *        no page asks for it
      */
-    private void addRows(Map<String, String> mapRow) {
-        for (Map.Entry<String, String> entry : mapRow.entrySet()) {
+    void setFronts(Map<String, String> mapUrl, Map<String, String> mapLogin) {
+        Map<String, String> mapNew = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : mapUrl.entrySet()) {
+            mapNew.put(STR_PREFIX_FRONT + entry.getKey(), entry.getValue());
+        }
+        mapNew.putAll(mapLogin);
+        // THE SAME ONES KEEP THE ROW that was just clicked highlighted.
+        if (mapNew.equals(mapFront))
+            return;
+        this.mapFront = mapNew;
+        fill();
+    }
+
+
+    /**
+     * @param mapBase what the stack reported
+     * @param mapFront the web fronts and the login, keyed as they are shown
+     * @return both, the fronts after the stack's own pages or, with none of
+     *         those, last; nothing while the stack reported nothing
+     */
+    static Map<String, String> mapShown(Map<String, String> mapBase,
+            Map<String, String> mapFront) {
+        if (mapBase.isEmpty())
+            return Map.of();
+        String strKeyBefore = null;
+        for (String strKey : mapBase.keySet()) {
+            if (strKey.startsWith(STR_PREFIX_UI))
+                strKeyBefore = strKey;
+        }
+        Map<String, String> mapOut = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : mapBase.entrySet()) {
+            mapOut.put(entry.getKey(), entry.getValue());
+            if (entry.getKey().equals(strKeyBefore))
+                mapOut.putAll(mapFront);
+        }
+        mapOut.putAll(mapFront);
+        return mapOut;
+    }
+
+
+    private void fill() {
+        model.setRowCount(0);
+        for (Map.Entry<String, String> entry : mapShown(mapBase, mapFront).entrySet()) {
             model.addRow(new Object[] { entry.getKey(), entry.getValue() });
         }
     }

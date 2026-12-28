@@ -89,7 +89,7 @@ final class OpenPrefetch {
     private static void run(CompletableFuture<Boolean> futureCantonNew,
             CompletableFuture<Splice> futureSpliceNew) {
         // IN THE ORDER THE WINDOW NEEDS THEM: the fields, then the form, then
-        // the LocalNetND rows.
+        // the LabNet rows.
         try {
             Class.forName(JwtMintProcess.class.getName(), true,
                     OpenPrefetch.class.getClassLoader());

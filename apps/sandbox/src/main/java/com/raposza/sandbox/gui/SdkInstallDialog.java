@@ -4,7 +4,7 @@ package com.raposza.sandbox.gui;
 
 import com.raposza.canton.install.SdkChannel;
 import com.raposza.canton.install.SdkOffer;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;

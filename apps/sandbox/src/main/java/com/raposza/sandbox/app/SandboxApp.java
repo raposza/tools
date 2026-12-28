@@ -3,10 +3,10 @@
 package com.raposza.sandbox.app;
 
 import com.raposza.canton.install.CantonInstallation;
-import com.raposza.canton.install.PqsInstallation;
+import com.raposza.labnet.pqs.PqsInstallation;
 import com.raposza.canton.topology.Canton3xBootstrap;
 import com.raposza.canton.topology.Canton3xDaemonBootstrap;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.canton.topology.StorageOverlay;
 
 import java.io.IOException;

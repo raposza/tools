@@ -5,11 +5,11 @@
   Author Claude/bentzn
 
   Everything that knows what Canton is: installations, versions, editions,
-  configuration and overlays, node launching, PQS/scribe.
+  configuration and overlays, node launching.
 
-  PQS lives here and not in the sandbox. Scribe attaches to a PARTICIPANT, not
-  to a sandbox topology, and a second stack family - LocalNet, or a remote node
-  - would want it identically.
+  PQS/scribe is raposza-labnet's since its 0.5.0, `com.raposza.labnet.pqs`.
+  What is left of it here is PqsLookup, which builds its installations on
+  Tech's own roots.
 
   Holds `canton.install`: what Canton and PQS are
   present on this machine, which version, which edition, from which installer.
@@ -25,7 +25,7 @@
     <parent>
         <groupId>com.raposza</groupId>
         <artifactId>raposza-platform</artifactId>
-        <version>0.8.0</version>
+        <version>0.8.1</version>
     </parent>
 
     <artifactId>raposza-canton</artifactId>

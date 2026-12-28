@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
-import com.raposza.canton.pqs.ScribeProcess;
+import com.raposza.labnet.pqs.ScribeProcess;
 import com.raposza.canton.process.CantonProcess;
 
 import java.io.IOException;

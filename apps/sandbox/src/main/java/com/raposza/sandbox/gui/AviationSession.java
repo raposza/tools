@@ -5,7 +5,7 @@ package com.raposza.sandbox.gui;
 import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.DpmBundles;
 import com.raposza.canton.install.ToolchainRoots;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 import com.raposza.canton.topology.StorageOverlay;
 import com.raposza.settings.RaposzaSettings;
 import com.raposza.sandbox.app.AuthSettings;
@@ -639,7 +639,7 @@ public final class AviationSession {
                 settingsNow.flagOfferPharma(), settingsNow.strUrlOidc(),
                 settingsNow.nPortUiFirst(),
                 settingsNow.dirDaml(), settingsNow.dirDpm(), settingsNow.dirSplice(),
-                settingsNow.nPortRawar(), settingsNow.filePqs());
+                settingsNow.filePqs());
         try {
             RaposzaSettings.store(settingsNew);
             say.accept("The Aviation offer is off. The Settings tab turns it back on.");

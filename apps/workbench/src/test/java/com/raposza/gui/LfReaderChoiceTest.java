@@ -10,9 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.raposza.api.LedgerException;
 import com.raposza.canton.install.CantonInstallation;
 import com.raposza.canton.install.CantonInstallations;
-import com.raposza.canton.install.Edition;
+import com.raposza.runtime.install.Edition;
 import com.raposza.canton.install.InstallSource;
-import com.raposza.canton.install.VersionId;
+import com.raposza.runtime.install.VersionId;
 
 import java.io.IOException;
 import java.nio.file.Files;

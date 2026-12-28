@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.raposza.sandbox.gui;
 
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -20,7 +21,8 @@ import java.util.regex.Pattern;
  * <h2>What is replaced</h2>
  *
  * The account name, the home directory, the computer name, the Windows domain,
- * and anything shaped like a bearer token. Each becomes a marker that says
+ * anything shaped like a bearer token, and passwords - {@link LogSecrets}, his
+ * instruction of 2026-12-18. Each becomes a marker that says
  * what stood there - `C:\Users\[username]\AppData\Roaming\raposza` - so a
  * path keeps the shape a reader diagnoses from. NOTHING ELSE IS TOUCHED: a log
  * that hides which directory was read is a log nobody can work from.
@@ -69,8 +71,10 @@ public final class LogScrub {
 
     /** One header line, so a reader knows a marker is ours and not corruption. */
     public static final String STR_NOTICE = "account name, home directory, computer name,"
-            + " domain and bearer tokens are replaced by " + STR_USER + " " + STR_HOME + " "
-            + STR_HOST + " " + STR_DOMAIN + " " + STR_TOKEN;
+            + " domain, bearer tokens, the login in a URL and the value of what is named"
+            + " password, secret or token are replaced by " + STR_USER + " " + STR_HOME + " "
+            + STR_HOST + " " + STR_DOMAIN + " " + STR_TOKEN + " " + LogSecrets.STR_CREDENTIALS
+            + " " + LogSecrets.STR_SECRET;
 
     /** Shorter than this, a name has no form that can be replaced safely. */
     static final int CNT_MIN = 3;
@@ -83,10 +87,14 @@ public final class LogScrub {
     private static final Pattern PAT_BEARER =
             Pattern.compile("(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]{20,}");
 
-    private static final List<Rule> LST_RULE = lstRuleOf(System.getProperty("user.name"),
-            System.getProperty("user.home"),
-            strFirst(System.getenv("COMPUTERNAME"), System.getenv("HOSTNAME")),
-            System.getenv("USERDNSDOMAIN"), System.getenv("USERDOMAIN"));
+    /** The passwords in this machine's own proxy variables and JVM options. */
+    private static final List<Rule> LST_SECRET = lstSecretOf(LogSecrets.lstOfMachine(
+            System.getenv(), ManagementFactory.getRuntimeMXBean().getInputArguments()));
+
+    private static final List<Rule> LST_RULE = lstRuleAll(LST_SECRET,
+            lstRuleOf(System.getProperty("user.name"), System.getProperty("user.home"),
+                    strFirst(System.getenv("COMPUTERNAME"), System.getenv("HOSTNAME")),
+                    System.getenv("USERDNSDOMAIN"), System.getenv("USERDOMAIN")));
 
 
     private LogScrub() {
@@ -117,14 +125,84 @@ public final class LogScrub {
         for (Rule rule : lstRule) {
             strOut = strReplace(strOut, rule);
         }
-        // GUARDED, because this runs per line and a LocalNetND window writes
+        // GUARDED, because this runs per line and a LabNet window writes
         // Splice's whole log through it. A scan for a literal is cheaper than
         // a regular expression that will not match.
         if (strOut.contains("eyJ"))
             strOut = PAT_JWT.matcher(strOut).replaceAll(STR_TOKEN);
         if (idxOf(strOut, "bearer", 0) >= 0)
             strOut = PAT_BEARER.matcher(strOut).replaceAll("$1" + STR_TOKEN);
-        return strOut;
+        return LogSecrets.strWithout(strOut);
+    }
+
+
+    /**
+     * For what a user copies out of a log pane. The proxy's login and the
+     * passwords in JVM options go, as from the file. THE REST STAYS: a pane is
+     * where LabNet prints the `curl` line and the test credentials a developer
+     * calls the stack with, and Copy is how he takes them.
+     *
+     * @param str the text, or null
+     * @return the text without this machine's passwords
+     */
+    static String strScrubLogins(String str) {
+        return strScrubLogins(str, LST_SECRET);
+    }
+
+
+    /**
+     * @param str the text, or null
+     * @param lstRule the passwords looked for by their value
+     * @return the text without them and without anything shaped as a login
+     */
+    static String strScrubLogins(String str, List<Rule> lstRule) {
+        if (str == null || str.isEmpty())
+            return str;
+        String strOut = str;
+        for (Rule rule : lstRule) {
+            strOut = strReplace(strOut, rule);
+        }
+        // LINE BY LINE, because a pane holds up to 32 MB and this runs on the
+        // event thread: the patterns see only the lines that can hold a login.
+        StringBuilder buf = new StringBuilder(strOut.length());
+        int idxLine = 0;
+        while (idxLine < strOut.length()) {
+            int idxEnd = strOut.indexOf('\n', idxLine);
+            int idxNext = idxEnd < 0 ? strOut.length() : idxEnd + 1;
+            buf.append(LogSecrets.strWithoutLogins(strOut.substring(idxLine, idxNext)));
+            idxLine = idxNext;
+        }
+        return buf.toString();
+    }
+
+
+    /**
+     * @param lstValue passwords
+     * @return a rule for each, the longest first: one may hold another
+     */
+    static List<Rule> lstSecretOf(List<String> lstValue) {
+        List<Rule> lstOut = new ArrayList<>();
+        for (String strValue : lstValue) {
+            lstOut.add(new Rule(strValue, LogSecrets.STR_SECRET, false));
+        }
+        lstOut.sort((ruleOne, ruleTwo) -> ruleTwo.strFind().length()
+                - ruleOne.strFind().length());
+        return List.copyOf(lstOut);
+    }
+
+
+    /**
+     * THE PASSWORDS FIRST. One that holds the account name would otherwise
+     * lose that part of itself, and the rest would no longer be found.
+     *
+     * @param lstSecret the rules for passwords
+     * @param lstName the rules for names
+     * @return both, in the order they are applied
+     */
+    static List<Rule> lstRuleAll(List<Rule> lstSecret, List<Rule> lstName) {
+        List<Rule> lstOut = new ArrayList<>(lstSecret);
+        lstOut.addAll(lstName);
+        return List.copyOf(lstOut);
     }
 
 

@@ -57,6 +57,9 @@ public final class LogTee {
 
     private static boolean flagInstalled;
 
+    /** The terminal's own standard output, as it was before {@link #install()}. */
+    private static PrintStream outOrigin;
+
 
     private LogTee() {
     }
@@ -70,6 +73,7 @@ public final class LogTee {
         if (flagInstalled)
             return;
         flagInstalled = true;
+        outOrigin = System.out;
         System.setOut(tee(System.out));
         System.setErr(tee(System.err));
     }
@@ -103,6 +107,20 @@ public final class LogTee {
         while (lstPending.size() > CNT_BUFFER_MAX) {
             lstPending.removeFirst();
         }
+    }
+
+
+    /**
+     * A line for the TERMINAL ALONE - his instruction, 2026-12-16. The Main
+     * pane's milestones were in the window and nowhere on the console, so a
+     * console log said nothing of a snapshot saved or of a stack that came up.
+     * Not through {@link #accept}: the pane that produced the line has it.
+     *
+     * @param strLine one line, without its terminator
+     */
+    public static synchronized void terminal(String strLine) {
+        PrintStream out = outOrigin == null ? System.out : outOrigin;
+        out.println(LogScrub.strScrub(strLine));
     }
 
 
